@@ -9,4 +9,12 @@ Meeting2
 Discussed on Sprint Planning and requirement gathering.
 
 Tech stack:
-
+Frontend: React + TypeScript + Tailwind CSS
+Backend: java spring boot
+Database: PostgreSQL + Redis (caching)
+File Storage: AWS S3
+Real-time: Socket.io
+Authentication: JWT + Passport.js
+Cloud: AWS (EC2, RDS, ElastiCache, S3, ALB)
+Containerization: Docker + Docker Compose
+CI/CD: GitHub Actions.
