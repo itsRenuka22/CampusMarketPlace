@@ -9,7 +9,7 @@ Meeting2
 Discussed on Sprint Planning and requirement gathering.
 
 Tech stack:
-Frontend: React + TypeScript + Tailwind CSS
+Frontend: React + TypeScript + Tailwind CSS 
 Backend: java spring boot
 Database: PostgreSQL + Redis (caching)
 File Storage: AWS S3
