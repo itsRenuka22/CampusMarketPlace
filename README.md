@@ -4,3 +4,7 @@ MinutesofMeeting:
 
 Meeting1
 https://docs.google.com/document/d/1-xvOMQZEfBSRtnNtXUOIeOI5n8uILfW5P-PvSec_x_I/edit?tab=t.0#heading=h.xkd83hrtdq99
+
+Meeting2
+Discussed on Sprint Planning and requirement gathering.
+
