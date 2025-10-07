@@ -143,26 +143,6 @@ curl -X POST "http://localhost:8080/api/ai/chat" \
 3. **Respond to Messages**: Communicate with potential buyers
 4. **Update Status**: Mark items as sold when transactions complete
 
-## 🎨 Design System
-
-### Color Palette
-- **Primary Green**: #2E6F40 (brand color)
-- **Text Primary**: #1A1A1A (near black)
-- **Text Secondary**: #666666 (gray)
-- **Background**: #FFFFFF (white)
-- **Border**: #E0E0E0 (light gray)
-
-### Typography
-- **Font Family**: 'Inter', system-ui, sans-serif
-- **Headings**: 48px/36px/24px with appropriate weights
-- **Body**: 16px regular for main content
-
-### Components
-- **Cards**: White background with subtle shadows
-- **Buttons**: Primary green with hover states
-- **Forms**: Clean inputs with validation feedback
-- **Navigation**: Fixed header with responsive mobile menu
-
 ## 🔒 Security Features
 
 - **SJSU Email Verification**: Only @sjsu.edu and @email.sjsu.edu emails allowed
