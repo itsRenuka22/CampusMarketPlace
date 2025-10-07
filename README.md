@@ -179,30 +179,6 @@ OPENAI_API_KEY=your-openai-api-key
 CORS_ALLOWED_ORIGINS=https://your-domain.com
 ```
 
-## 📊 Performance
-
-- **Page Load Time**: < 2 seconds
-- **Search Response**: < 500ms
-- **API Response**: < 1 second
-- **AI Response**: < 3 seconds
-- **Database Queries**: Optimized with proper indexing
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📞 Support
-
-For issues or questions:
-1. Check the console logs for errors
-2. Verify all services are running
-3. Test API endpoints individually
-4. Review the testing guide for troubleshooting
-
 ## 📄 License
 
 This project is licensed under the MIT License - see the LICENSE file for details.
