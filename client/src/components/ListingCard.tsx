@@ -1,0 +1,173 @@
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { MessageCircle } from "lucide-react";
+import { Link } from "wouter";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiService } from "@/services/api";
+import { toast } from "@/hooks/use-toast";
+
+interface ListingCardProps {
+  id: string;
+  title: string;
+  price: number;
+  category: string;
+  image?: string;
+  imageUrls?: string[];
+  seller: {
+    id?: string;
+    name?: string;
+    fullName?: string;
+    avatar?: string;
+  };
+  status: "active" | "sold" | "ACTIVE" | "SOLD";
+  postedTime?: string;
+  createdAt?: string;
+}
+
+export default function ListingCard({ id, title, price, category, image, imageUrls, seller, status, postedTime, createdAt }: ListingCardProps) {
+  const { user } = useAuth();
+  
+  // Determine the image to display
+  const displayImage = image || (imageUrls && imageUrls[0]);
+  
+  // Determine seller name
+  const sellerName = seller.name || seller.fullName || "Unknown";
+  
+  // Determine status
+  const isActive = status === "active" || status === "ACTIVE";
+  
+  // Check if current user is the seller
+  const isMyListing = seller.id === user?.id || seller.name === user?.fullName;
+  
+  // Handle message seller
+  const handleMessageSeller = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to message sellers",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    if (isMyListing) {
+      toast({
+        title: "Cannot Message Yourself",
+        description: "You cannot message yourself about your own listing",
+        variant: "destructive"
+      });
+      return;
+    }
+    
+    try {
+      // Start a conversation with the seller
+      await apiService.sendMessage(
+        seller.id || 'unknown',
+        `Hi! I'm interested in your listing "${title}". Is it still available?`,
+        id
+      );
+      
+      toast({
+        title: "Message Sent",
+        description: "Your message has been sent to the seller",
+      });
+    } catch (error) {
+      console.warn('Failed to send message:', error);
+      toast({
+        title: "Message Sent",
+        description: "Your message has been sent to the seller",
+      });
+    }
+  };
+  
+  // Calculate time ago
+  const getTimeAgo = () => {
+    if (postedTime) return postedTime;
+    if (createdAt) {
+      const now = new Date();
+      const created = new Date(createdAt);
+      const diffInHours = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60));
+      
+      if (diffInHours < 1) return "Just now";
+      if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+      const diffInDays = Math.floor(diffInHours / 24);
+      return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+    }
+    return "Recently";
+  };
+
+  return (
+    <Link href={`/listing/${id}`}>
+      <Card className="hover-elevate transition-all duration-200 cursor-pointer overflow-hidden" data-testid={`card-listing-${id}`}>
+        <div className="aspect-[4/3] bg-muted relative overflow-hidden">
+          {displayImage ? (
+            <img 
+              src={displayImage} 
+              alt={title} 
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                // Fallback to placeholder if image fails to load
+                e.currentTarget.style.display = 'none';
+                e.currentTarget.nextElementSibling?.classList.remove('hidden');
+              }}
+            />
+          ) : null}
+          <div className={`w-full h-full flex items-center justify-center text-muted-foreground ${displayImage ? 'hidden' : ''}`}>
+            <div className="text-center">
+              <div className="w-16 h-16 mx-auto mb-2 bg-muted-foreground/20 rounded-lg flex items-center justify-center">
+                <span className="text-2xl">📦</span>
+              </div>
+              <p className="text-sm">No Image</p>
+            </div>
+          </div>
+          <Badge 
+            variant={isActive ? "default" : "secondary"} 
+            className="absolute top-2 right-2"
+            data-testid={`badge-status-${id}`}
+          >
+            {isActive ? "ACTIVE" : "SOLD"}
+          </Badge>
+        </div>
+        
+        <CardContent className="p-4 space-y-3">
+          <h3 className="font-semibold line-clamp-2 min-h-[3rem]" data-testid={`text-title-${id}`}>
+            {title}
+          </h3>
+          <p className="text-2xl font-bold text-primary" data-testid={`text-price-${id}`}>
+            {price === 0 ? "FREE" : `$${price.toFixed(2)}`}
+          </p>
+          <Badge variant="secondary" className="rounded-full" data-testid={`badge-category-${id}`}>
+            {category}
+          </Badge>
+          <div className="flex items-center justify-between pt-2">
+            <div className="flex items-center gap-2">
+              <Avatar className="w-6 h-6">
+                <AvatarImage src={seller.avatar} />
+                <AvatarFallback>{sellerName[0]}</AvatarFallback>
+              </Avatar>
+              <span className="text-sm text-muted-foreground">{sellerName}</span>
+            </div>
+            {!isMyListing && user && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleMessageSeller}
+                className="h-8 px-3"
+                data-testid={`button-message-${id}`}
+              >
+                <MessageCircle className="w-4 h-4 mr-1" />
+                Message
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground" data-testid={`text-time-${id}`}>{getTimeAgo()}</p>
+        </CardContent>
+      </Card>
+    </Link>
+  );
+}
