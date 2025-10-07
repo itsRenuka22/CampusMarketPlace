@@ -1,0 +1,181 @@
+package com.campusmarketplace.service;
+
+import com.campusmarketplace.dto.ListingDto;
+import com.campusmarketplace.dto.UserDto;
+import com.campusmarketplace.entity.Listing;
+import com.campusmarketplace.entity.ListingImage;
+import com.campusmarketplace.entity.User;
+import com.campusmarketplace.repository.ListingImageRepository;
+import com.campusmarketplace.repository.ListingRepository;
+import com.campusmarketplace.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@Transactional
+public class ListingService {
+    
+    @Autowired
+    private ListingRepository listingRepository;
+    
+    @Autowired
+    private UserRepository userRepository;
+    
+    @Autowired
+    private ListingImageRepository listingImageRepository;
+    
+    public ListingDto createListing(ListingDto listingDto, String sellerId) {
+        User seller = userRepository.findById(sellerId)
+                .orElseThrow(() -> new RuntimeException("Seller not found"));
+        
+        Listing listing = new Listing();
+        listing.setTitle(listingDto.getTitle());
+        listing.setDescription(listingDto.getDescription());
+        listing.setPrice(listingDto.getPrice());
+        listing.setCategory(listingDto.getCategory());
+        listing.setCondition(listingDto.getCondition());
+        listing.setLocation(listingDto.getLocation());
+        listing.setSeller(seller);
+        
+        Listing savedListing = listingRepository.save(listing);
+        
+        // Handle image URLs if provided
+        if (listingDto.getImageUrls() != null && !listingDto.getImageUrls().isEmpty()) {
+            for (int i = 0; i < listingDto.getImageUrls().size(); i++) {
+                String imageUrl = listingDto.getImageUrls().get(i);
+                if (imageUrl != null && !imageUrl.trim().isEmpty()) {
+                    ListingImage image = new ListingImage();
+                    image.setImageUrl(imageUrl);
+                    image.setListing(savedListing);
+                    image.setIsPrimary(i == 0); // First image is primary
+                    image.setDisplayOrder(i);
+                    listingImageRepository.save(image);
+                }
+            }
+        }
+        
+        return convertToDto(savedListing);
+    }
+    
+    public Optional<ListingDto> getListingById(String id) {
+        return listingRepository.findById(id)
+                .map(this::convertToDto);
+    }
+    
+    public Page<ListingDto> getAllListings(Pageable pageable) {
+        return listingRepository.findByStatusOrderByCreatedAtDesc(Listing.ListingStatus.ACTIVE, pageable)
+                .map(this::convertToDto);
+    }
+    
+    public Page<ListingDto> getListingsBySeller(String sellerId, Pageable pageable) {
+        return listingRepository.findBySellerIdOrderByCreatedAtDesc(sellerId, pageable)
+                .map(this::convertToDto);
+    }
+    
+    public Page<ListingDto> getListingsByCategory(String category, Pageable pageable) {
+        return listingRepository.findByCategoryOrderByCreatedAtDesc(category, pageable)
+                .map(this::convertToDto);
+    }
+    
+    public Page<ListingDto> searchListings(String title, String category, Double minPrice, Double maxPrice, Pageable pageable) {
+        return listingRepository.searchListings(title, category, minPrice, maxPrice, pageable)
+                .map(this::convertToDto);
+    }
+    
+    public Page<ListingDto> searchByText(String query, Pageable pageable) {
+        return listingRepository.searchByText(query, pageable)
+                .map(this::convertToDto);
+    }
+    
+    public List<ListingDto> getFeaturedListings() {
+        return listingRepository.findTop10ByStatusOrderByCreatedAtDesc(Listing.ListingStatus.ACTIVE)
+                .stream()
+                .map(this::convertToDto)
+                .toList();
+    }
+    
+    public ListingDto updateListing(String id, ListingDto listingDto, String userId) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Listing not found"));
+        
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Not authorized to update this listing");
+        }
+        
+        listing.setTitle(listingDto.getTitle());
+        listing.setDescription(listingDto.getDescription());
+        listing.setPrice(listingDto.getPrice());
+        listing.setCategory(listingDto.getCategory());
+        listing.setCondition(listingDto.getCondition());
+        listing.setLocation(listingDto.getLocation());
+        
+        Listing savedListing = listingRepository.save(listing);
+        return convertToDto(savedListing);
+    }
+    
+    public void deleteListing(String id, String userId) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Listing not found"));
+        
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Not authorized to delete this listing");
+        }
+        
+        listing.setStatus(Listing.ListingStatus.DELETED);
+        listingRepository.save(listing);
+    }
+    
+    public ListingDto markAsSold(String id, String userId) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Listing not found"));
+        
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Not authorized to mark this listing as sold");
+        }
+        
+        listing.setStatus(Listing.ListingStatus.SOLD);
+        Listing savedListing = listingRepository.save(listing);
+        return convertToDto(savedListing);
+    }
+    
+    private ListingDto convertToDto(Listing listing) {
+        ListingDto dto = new ListingDto();
+        dto.setId(listing.getId());
+        dto.setTitle(listing.getTitle());
+        dto.setDescription(listing.getDescription());
+        dto.setPrice(listing.getPrice());
+        dto.setCategory(listing.getCategory());
+        dto.setCondition(listing.getCondition());
+        dto.setLocation(listing.getLocation());
+        dto.setStatus(listing.getStatus().toString());
+        dto.setCreatedAt(listing.getCreatedAt());
+        dto.setUpdatedAt(listing.getUpdatedAt());
+        
+        // Convert seller to DTO
+        if (listing.getSeller() != null) {
+            UserDto sellerDto = new UserDto();
+            sellerDto.setId(listing.getSeller().getId());
+            sellerDto.setUsername(listing.getSeller().getUsername());
+            sellerDto.setFullName(listing.getSeller().getFullName());
+            sellerDto.setProfileImageUrl(listing.getSeller().getProfileImageUrl());
+            sellerDto.setIsVerified(listing.getSeller().getIsVerified());
+            dto.setSeller(sellerDto);
+        }
+        
+        // Convert images to URLs
+        List<ListingImage> images = listingImageRepository.findByListingIdOrderByDisplayOrder(listing.getId());
+        if (images != null && !images.isEmpty()) {
+            dto.setImageUrls(images.stream()
+                    .map(image -> image.getImageUrl())
+                    .toList());
+        }
+        
+        return dto;
+    }
+}

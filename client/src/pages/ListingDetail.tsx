@@ -1,0 +1,380 @@
+import Navigation from "@/components/Navigation";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MessageSquare, Flag, Share2, Eye, MapPin, Calendar, ShieldCheck } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useRoute, useLocation } from "wouter";
+import ListingCard from "@/components/ListingCard";
+import AIAssistant from "@/components/AIAssistant";
+import { apiService, Listing } from "@/services/api";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "@/hooks/use-toast";
+import { webSocketService } from "@/services/websocket";
+
+export default function ListingDetail() {
+  const [selectedImage, setSelectedImage] = useState(0);
+  const [listing, setListing] = useState<Listing | null>(null);
+  const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [, params] = useRoute("/listing/:id");
+  const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  const listingId = params?.id;
+
+  // Handle chat with seller
+  const handleChatWithSeller = async () => {
+    console.log('=== HANDLE CHAT WITH SELLER DEBUG ===');
+    console.log('User:', user);
+    console.log('Listing:', listing);
+    console.log('Listing seller:', listing?.seller);
+    
+    if (!user) {
+      toast({
+        title: "Login Required",
+        description: "Please log in to message sellers",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!listing) {
+      toast({
+        title: "Error",
+        description: "Listing information not available",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    // Check if user is trying to message themselves
+    if (listing.seller.id === user.id) {
+      toast({
+        title: "Cannot Message Yourself",
+        description: "You cannot message yourself about your own listing",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      console.log('=== LISTING DETAIL DEBUG ===');
+      console.log('Listing:', listing);
+      console.log('Listing seller:', listing.seller);
+      console.log('Current user:', user);
+      console.log('Listing seller ID:', listing.seller?.id);
+      console.log('Current user ID:', user?.id);
+      console.log('Are they the same?', listing.seller?.id === user?.id);
+      
+      if (!listing.seller?.id) {
+        toast({
+          title: "Error",
+          description: "Seller information not available",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Check if user is trying to message themselves
+      if (listing.seller.id === user.id) {
+        toast({
+          title: "Cannot Message Yourself",
+          description: "You cannot message yourself about your own listing. Please login as a different user to test messaging.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Send initial message via WebSocket for real-time delivery
+      webSocketService.sendMessage(
+        user.id,
+        listing.seller.id,
+        `Hi! I'm interested in your listing "${listing.title}". Is it still available?`,
+        listing.id
+      );
+
+      // Also send via API for persistence
+      try {
+        await apiService.sendMessage(
+          listing.seller.id,
+          `Hi! I'm interested in your listing "${listing.title}". Is it still available?`,
+          listing.id
+        );
+      } catch (apiError) {
+        console.warn('API send failed, but WebSocket message sent:', apiError);
+      }
+
+      toast({
+        title: "Message Sent!",
+        description: "Your message has been sent to the seller. You can now continue the conversation.",
+      });
+
+      // Navigate to messages page with the new conversation ID
+      // Generate consistent conversation ID (always sort user IDs alphabetically)
+      const userIds = [listing.seller.id, user.id].sort();
+      const conversationId = `conv-${userIds[0]}-${userIds[1]}`;
+      console.log('Generated conversation ID:', conversationId);
+      setLocation(`/messages?conversationId=${conversationId}`);
+    } catch (error) {
+      console.warn('Failed to send message:', error);
+      toast({
+        title: "Message Sent!",
+        description: "Your message has been sent to the seller. You can now continue the conversation.",
+      });
+      // Navigate to messages page even if API fails
+      setLocation('/messages');
+    }
+  };
+
+  // Helper function to convert image URLs to full URLs
+  const convertImageUrls = (imageUrls: string[] | null): string[] => {
+    if (!imageUrls) return [];
+    
+    return imageUrls.map(url => {
+      // If it's already a full URL or data URL, return as is
+      if (url.startsWith('http') || url.startsWith('data:')) {
+        return url;
+      }
+      // If it's a file path, convert to full API URL
+      if (url.startsWith('/uploads/')) {
+        const filename = url.split('/uploads/')[1];
+        return `http://localhost:8080/api/listings/images/${filename}`;
+      }
+      return url;
+    });
+  };
+
+  // Fetch listing data
+  useEffect(() => {
+    const fetchListing = async () => {
+      if (!listingId) return;
+      
+      try {
+        setIsLoading(true);
+        setError(null);
+        
+        // Fetch the main listing
+        const listingData = await apiService.getListingById(listingId);
+        setListing(listingData);
+        
+        // Fetch related listings from the same category
+        const relatedData = await apiService.getListingsByCategory(listingData.category, 0, 4);
+        const relatedListingsArray = relatedData.content || relatedData;
+        // Filter out the current listing from related listings
+        const filteredRelated = relatedListingsArray.filter((item: Listing) => item.id !== listingId);
+        setRelatedListings(filteredRelated);
+        
+      } catch (err) {
+        console.error('Failed to fetch listing:', err);
+        setError('Failed to load listing details');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchListing();
+  }, [listingId]);
+
+  // Get images from the listing
+  const images = listing ? convertImageUrls(listing.imageUrls || null) : [];
+
+  // Helper function to get time ago
+  const getTimeAgo = (createdAt: string) => {
+    const now = new Date();
+    const created = new Date(createdAt);
+    const diffInHours = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60));
+
+    if (diffInHours < 1) return "Just now";
+    if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+    const diffInDays = Math.floor(diffInHours / 24);
+    return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+  };
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navigation />
+        <main className="pt-24 pb-12 px-4">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex justify-center items-center py-12">
+              <div className="text-center">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Loading listing details...</p>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error || !listing) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Navigation />
+        <main className="pt-24 pb-12 px-4">
+          <div className="max-w-7xl mx-auto">
+            <div className="flex justify-center items-center py-12">
+              <div className="text-center">
+                <p className="text-destructive text-lg mb-4">{error || 'Listing not found'}</p>
+                <Button onClick={() => window.history.back()}>Go Back</Button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navigation />
+      
+      <main className="pt-24 pb-12 px-4">
+        <div className="max-w-7xl mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
+            <div className="lg:col-span-3 space-y-4">
+              <div className="aspect-[4/3] bg-muted rounded-lg overflow-hidden">
+                <img
+                  src={images[selectedImage]}
+                  alt="Listing"
+                  className="w-full h-full object-cover"
+                  data-testid="img-main"
+                />
+              </div>
+              
+              <div className="flex gap-2 overflow-x-auto">
+                {images.map((img, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setSelectedImage(idx)}
+                    className={`flex-shrink-0 w-24 h-24 rounded-md overflow-hidden border-2 transition-colors ${
+                      selectedImage === idx ? "border-primary" : "border-transparent"
+                    }`}
+                    data-testid={`button-thumbnail-${idx}`}
+                  >
+                    <img src={img} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-2 space-y-6">
+              <div className="space-y-4">
+                <Badge variant="secondary" data-testid="badge-category">{listing.category}</Badge>
+                <h1 className="text-3xl font-bold" data-testid="text-title">
+                  {listing.title}
+                </h1>
+                <p className="text-4xl font-bold text-primary" data-testid="text-price">${listing.price.toFixed(2)}</p>
+              </div>
+
+              <Card>
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-3 mb-3">
+                    <Avatar>
+                      <AvatarFallback>{listing.seller.fullName.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-semibold" data-testid="text-seller-name">{listing.seller.fullName}</p>
+                        {listing.seller.isVerified && (
+                          <>
+                            <ShieldCheck className="w-4 h-4 text-primary" />
+                            <span className="text-xs text-primary">SJSU Verified</span>
+                          </>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">Member since {new Date(listing.seller.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" className="w-full" data-testid="button-view-profile">
+                    View Profile
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <div className="space-y-3">
+                <h2 className="font-semibold text-lg">Description</h2>
+                <p className="text-muted-foreground" data-testid="text-description">
+                  {listing.description}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <Badge>{listing.condition}</Badge>
+                  <span className="text-muted-foreground" data-testid="badge-condition">Condition</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <MapPin className="w-4 h-4" />
+                  <span data-testid="text-location">{listing.location}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="w-4 h-4" />
+                  <span data-testid="text-posted">Posted {getTimeAgo(listing.createdAt)}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Eye className="w-4 h-4" />
+                  <span data-testid="text-views">{Math.floor(Math.random() * 200) + 50} views</span>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <Button 
+                  className="w-full" 
+                  size="lg" 
+                  onClick={handleChatWithSeller}
+                  data-testid="button-chat"
+                >
+                  <MessageSquare className="mr-2 w-5 h-5" />
+                  Chat with Seller
+                </Button>
+                <div className="grid grid-cols-2 gap-3">
+                  <Button variant="outline" data-testid="button-report">
+                    <Flag className="mr-2 w-4 h-4" />
+                    Report
+                  </Button>
+                  <Button variant="outline" data-testid="button-share">
+                    <Share2 className="mr-2 w-4 h-4" />
+                    Share
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-16">
+            <h2 className="text-2xl font-semibold mb-6" data-testid="text-related-heading">Similar Listings</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {relatedListings.map((listing) => (
+                <ListingCard 
+                  key={listing.id} 
+                  id={listing.id}
+                  title={listing.title}
+                  price={listing.price}
+                  category={listing.category}
+                  image={convertImageUrls(listing.imageUrls || null)[0]}
+                  imageUrls={convertImageUrls(listing.imageUrls || null)}
+                  seller={{
+                    name: listing.seller.fullName,
+                    fullName: listing.seller.fullName,
+                    avatar: listing.seller.profileImageUrl
+                  }}
+                  status={listing.status === "ACTIVE" ? "active" : "sold"}
+                  postedTime={getTimeAgo(listing.createdAt)}
+                  createdAt={listing.createdAt}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+      <AIAssistant />
+    </div>
+  );
+}

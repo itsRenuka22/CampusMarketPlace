@@ -1,0 +1,239 @@
+import { Client } from '@stomp/stompjs';
+// @ts-ignore - SockJS doesn't have TypeScript definitions
+import SockJS from 'sockjs-client';
+
+export interface Message {
+  id: string;
+  content: string;
+  sender: {
+    id: string;
+    fullName: string;
+    email: string;
+    profileImageUrl: string;
+  };
+  receiver: {
+    id: string;
+    fullName: string;
+    email: string;
+    profileImageUrl: string;
+  };
+  listingId?: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
+class WebSocketService {
+  private client: Client | null = null;
+  private isConnected = false;
+  private messageCallbacks: ((message: Message) => void)[] = [];
+  private currentUserId: string | null = null;
+  private reconnectAttempts = 0;
+  private maxReconnectAttempts = 5;
+  private reconnectInterval: NodeJS.Timeout | null = null;
+  private connectionStatusCallbacks: ((status: boolean) => void)[] = [];
+
+  connect(userId: string) {
+    if (this.isConnected && this.currentUserId === userId) {
+      console.log('WebSocket already connected for user:', userId);
+      return;
+    }
+
+    // Disconnect existing connection if different user
+    if (this.currentUserId !== userId) {
+      this.disconnect();
+    }
+
+    this.currentUserId = userId;
+    this.reconnectAttempts = 0;
+    console.log('=== WEBSOCKET CONNECTION ATTEMPT ===');
+    console.log('Attempting to connect WebSocket for user:', userId);
+    console.log('WebSocket URL: http://localhost:8080/ws');
+
+    this.client = new Client({
+      webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+      debug: (str) => {
+        console.log('WebSocket Debug:', str);
+      },
+      onConnect: (frame) => {
+        console.log('WebSocket connected successfully:', frame);
+        this.isConnected = true;
+        this.reconnectAttempts = 0;
+        this.notifyConnectionStatus(true);
+        
+        // Subscribe to user-specific messages
+        const subscription = this.client?.subscribe(`/user/${userId}/queue/messages`, (message) => {
+          console.log('=== WEBSOCKET SUBSCRIPTION RECEIVED ===');
+          console.log('Raw message body:', message.body);
+          console.log('Message headers:', message.headers);
+          try {
+            const messageData = JSON.parse(message.body);
+            console.log('Parsed message data:', messageData);
+            console.log('Calling message callbacks, count:', this.messageCallbacks.length);
+            this.messageCallbacks.forEach(callback => callback(messageData));
+          } catch (error) {
+            console.error('Error parsing WebSocket message:', error);
+          }
+        });
+        
+        if (subscription) {
+          console.log('Successfully subscribed to user messages for:', userId);
+        } else {
+          console.error('Failed to subscribe to user messages');
+        }
+      },
+      onStompError: (frame) => {
+        console.error('WebSocket STOMP error:', frame);
+        this.isConnected = false;
+        this.notifyConnectionStatus(false);
+        this.scheduleReconnect(userId);
+      },
+      onWebSocketClose: (event) => {
+        console.log('WebSocket disconnected:', event);
+        this.isConnected = false;
+        this.notifyConnectionStatus(false);
+        this.scheduleReconnect(userId);
+      },
+      onWebSocketError: (error) => {
+        console.error('WebSocket error:', error);
+        this.isConnected = false;
+        this.notifyConnectionStatus(false);
+        this.scheduleReconnect(userId);
+      }
+    });
+
+    try {
+      this.client.activate();
+      console.log('WebSocket client activated');
+    } catch (error) {
+      console.error('Error activating WebSocket client:', error);
+      this.scheduleReconnect(userId);
+    }
+  }
+
+  disconnect() {
+    if (this.client) {
+      console.log('Disconnecting WebSocket');
+      this.client.deactivate();
+      this.client = null;
+      this.isConnected = false;
+      this.currentUserId = null;
+      this.notifyConnectionStatus(false);
+    }
+    
+    if (this.reconnectInterval) {
+      clearTimeout(this.reconnectInterval);
+      this.reconnectInterval = null;
+    }
+  }
+
+  private scheduleReconnect(userId: string) {
+    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+      console.log('Max reconnection attempts reached, stopping reconnection');
+      return;
+    }
+
+    this.reconnectAttempts++;
+    const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000); // Exponential backoff, max 30s
+    
+    console.log(`Scheduling reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts} in ${delay}ms`);
+    
+    this.reconnectInterval = setTimeout(() => {
+      console.log('Attempting to reconnect WebSocket...');
+      this.connect(userId);
+    }, delay);
+  }
+
+  private notifyConnectionStatus(connected: boolean) {
+    this.connectionStatusCallbacks.forEach(callback => callback(connected));
+  }
+
+  onConnectionStatusChange(callback: (connected: boolean) => void) {
+    this.connectionStatusCallbacks.push(callback);
+  }
+
+  removeConnectionStatusCallback(callback: (connected: boolean) => void) {
+    const index = this.connectionStatusCallbacks.indexOf(callback);
+    if (index > -1) {
+      this.connectionStatusCallbacks.splice(index, 1);
+    }
+  }
+
+  sendMessage(senderId: string, receiverId: string, content: string, listingId?: string) {
+    console.log('WebSocket sendMessage called:', { senderId, receiverId, content, listingId });
+    console.log('WebSocket client:', this.client);
+    console.log('WebSocket isConnected:', this.isConnected);
+    
+    if (!this.client) {
+      console.error('WebSocket client not initialized');
+      return;
+    }
+
+    if (!this.isConnected) {
+      console.error('WebSocket not connected, attempting to reconnect...');
+      this.connect(senderId);
+      // Wait a bit for connection to establish
+      setTimeout(() => {
+        if (this.isConnected) {
+          this.sendMessage(senderId, receiverId, content, listingId);
+        } else {
+          console.error('Failed to establish WebSocket connection');
+        }
+      }, 2000);
+      return;
+    }
+
+    const messageData = {
+      senderId,
+      receiverId,
+      content,
+      listingId
+    };
+    
+    console.log('Publishing WebSocket message:', messageData);
+    try {
+      this.client.publish({
+        destination: '/app/chat.sendMessage',
+        body: JSON.stringify(messageData)
+      });
+      console.log('WebSocket message published successfully');
+    } catch (error) {
+      console.error('Error publishing WebSocket message:', error);
+    }
+  }
+
+  onMessage(callback: (message: Message) => void) {
+    this.messageCallbacks.push(callback);
+  }
+
+  removeMessageCallback(callback: (message: Message) => void) {
+    const index = this.messageCallbacks.indexOf(callback);
+    if (index > -1) {
+      this.messageCallbacks.splice(index, 1);
+    }
+  }
+
+  getConnectionStatus() {
+    return this.isConnected;
+  }
+
+  getCurrentUserId() {
+    return this.currentUserId;
+  }
+
+  // Test WebSocket connection
+  testConnection() {
+    console.log('=== WEBSOCKET CONNECTION TEST ===');
+    console.log('Client exists:', !!this.client);
+    console.log('Is connected:', this.isConnected);
+    console.log('Current user ID:', this.currentUserId);
+    console.log('Message callbacks count:', this.messageCallbacks.length);
+    
+    if (this.client) {
+      console.log('Client state:', this.client.state);
+      console.log('Client connected:', this.client.connected);
+    }
+  }
+}
+
+export const webSocketService = new WebSocketService();
+export default webSocketService;
