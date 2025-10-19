@@ -1,0 +1,106 @@
+package com.campusmarketplace.controller;
+
+import com.campusmarketplace.entity.Report;
+import com.campusmarketplace.service.ReportService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Collections;
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/admin/reports")
+public class AdminReportController {
+
+    @Autowired
+    private ReportService reportService;
+
+    @GetMapping
+    public ResponseEntity<List<Report>> getReports(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String reason,
+            @RequestParam(required = false) String listingId) {
+
+        try {
+            List<Report> reports;
+
+            if (status != null && !status.isEmpty()) {
+                reports = reportService.getReportsByStatus(status.trim().toUpperCase());
+            } else if (reason != null && !reason.isEmpty()) {
+                try {
+                    // safe enum parsing
+                    Report.Reason enumReason = null;
+                    for (Report.Reason r : Report.Reason.values()) {
+                        if (r.name().equalsIgnoreCase(reason.replace("-", "_").replace(" ", "_"))) {
+                            enumReason = r;
+                            break;
+                        }
+                    }
+                    if (enumReason == null) {
+                        return ResponseEntity.badRequest().body(Collections.emptyList());
+                    }
+                    reports = reportService.getReportsByReason(enumReason);
+                } catch (Exception ex) {
+                    return ResponseEntity.badRequest().body(Collections.emptyList());
+                }
+            } else if (listingId != null && !listingId.isEmpty()) {
+                reports = reportService.getReportsByListing(listingId.trim());
+            } else {
+                reports = reportService.getAllReports();
+            }
+
+            return ResponseEntity.ok(reports);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body(Collections.emptyList());
+        }
+    }
+
+    @PostMapping("/{reportId}/dismiss")
+    public ResponseEntity<String> dismissReport(@PathVariable String reportId) {
+        try {
+            Report report = reportService.getReportById(reportId);
+            if (report == null) {
+                return ResponseEntity.badRequest().body("Report not found with ID: " + reportId);
+            }
+            report.setStatus("DISMISSED");
+            reportService.updateReport(report);
+            return ResponseEntity.ok("Report dismissed successfully.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body("Failed to dismiss report. Please try again.");
+        }
+    }
+
+    @PostMapping("/{reportId}/resolve")
+    public ResponseEntity<String> resolveReport(@PathVariable String reportId) {
+        try {
+            Report report = reportService.getReportById(reportId);
+            if (report == null) {
+                return ResponseEntity.badRequest().body("Report not found with ID: " + reportId);
+            }
+            report.setStatus("RESOLVED");
+            reportService.updateReport(report);
+            return ResponseEntity.ok("Report resolved successfully.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body("Failed to resolve report. Please try again.");
+        }
+    }
+
+    @GetMapping("/all")
+    public ResponseEntity<List<Report>> getAllReports() {
+        try {
+            List<Report> allReports = reportService.getAllReports();
+            return ResponseEntity.ok(allReports);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body(Collections.emptyList());
+        }
+    }
+}

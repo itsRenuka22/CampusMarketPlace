@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Share2 } from "lucide-react";
 import { Link } from "wouter";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiService } from "@/services/api";
@@ -28,6 +29,7 @@ interface ListingCardProps {
 
 export default function ListingCard({ id, title, price, category, image, imageUrls, seller, status, postedTime, createdAt }: ListingCardProps) {
   const { user } = useAuth();
+  const [isSharing, setIsSharing] = useState(false);
   
   // Determine the image to display
   const displayImage = image || (imageUrls && imageUrls[0]);
@@ -84,6 +86,82 @@ export default function ListingCard({ id, title, price, category, image, imageUr
       });
     }
   };
+
+  // Robust share functionality
+  const handleShare = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
+    setIsSharing(true);
+
+    const shareData = {
+      title: title,
+      text: `Check out this ${category.toLowerCase()}: ${title} - $${price === 0 ? "FREE" : price.toFixed(2)}`,
+      url: `${window.location.origin}/listing/${id}`
+    };
+
+    console.log('Attempting to share from card:', shareData);
+
+    try {
+      // Check if Web Share API is available and can share the data
+      if (navigator.share && typeof navigator.canShare === 'function' && navigator.canShare(shareData)) {
+        console.log('Using Web Share API from card');
+        await navigator.share(shareData);
+        toast({
+          title: "Shared Successfully",
+          description: "The listing has been shared.",
+        });
+        return;
+      }
+    } catch (shareError) {
+      console.log('Web Share API failed from card:', shareError);
+      // Continue to clipboard fallback
+    }
+
+    // Fallback: Copy to clipboard
+    try {
+      console.log('Using clipboard fallback from card');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareData.url);
+        toast({
+          title: "Link Copied",
+          description: "The listing link has been copied to your clipboard.",
+        });
+      } else {
+        // Final fallback: Create a temporary textarea for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = shareData.url;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        
+        try {
+          document.execCommand('copy');
+          toast({
+            title: "Link Copied",
+            description: "The listing link has been copied to your clipboard.",
+          });
+        } catch (execError) {
+          console.error('execCommand failed:', execError);
+          throw new Error('Copy failed');
+        } finally {
+          document.body.removeChild(textArea);
+        }
+      }
+    } catch (clipboardError) {
+      console.error('Clipboard error from card:', clipboardError);
+      toast({
+        title: "Share Failed",
+        description: "Unable to share or copy the link. Please try again or copy manually: " + shareData.url,
+        variant: "destructive",
+      });
+    } finally {
+      setIsSharing(false);
+    }
+  };
   
   // Calculate time ago
   const getTimeAgo = () => {
@@ -100,6 +178,7 @@ export default function ListingCard({ id, title, price, category, image, imageUr
     }
     return "Recently";
   };
+
 
   return (
     <Link href={`/listing/${id}`}>
@@ -152,18 +231,31 @@ export default function ListingCard({ id, title, price, category, image, imageUr
               </Avatar>
               <span className="text-sm text-muted-foreground">{sellerName}</span>
             </div>
-            {!isMyListing && user && (
+            <div className="flex gap-1">
               <Button
                 size="sm"
                 variant="outline"
-                onClick={handleMessageSeller}
-                className="h-8 px-3"
-                data-testid={`button-message-${id}`}
+                onClick={handleShare}
+                className="h-8 px-2"
+                data-testid={`button-share-${id}`}
+                title="Share listing"
+                disabled={isSharing}
               >
-                <MessageCircle className="w-4 h-4 mr-1" />
-                Message
+                <Share2 className="w-4 h-4" />
               </Button>
-            )}
+              {!isMyListing && user && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleMessageSeller}
+                  className="h-8 px-3"
+                  data-testid={`button-message-${id}`}
+                >
+                  <MessageCircle className="w-4 h-4 mr-1" />
+                  Message
+                </Button>
+              )}
+            </div>
           </div>
           <p className="text-xs text-muted-foreground" data-testid={`text-time-${id}`}>{getTimeAgo()}</p>
         </CardContent>

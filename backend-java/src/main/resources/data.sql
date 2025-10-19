@@ -56,6 +56,25 @@ CREATE TABLE IF NOT EXISTS messages (
     FOREIGN KEY (listing_id) REFERENCES listings(id)
 );
 
+-- Create Reports Table
+CREATE TABLE IF NOT EXISTS reports (
+    id VARCHAR(36) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    entity_id VARCHAR(36) NOT NULL,
+    reporter_id VARCHAR(36) NOT NULL,
+    report_type VARCHAR(50) NOT NULL,
+    notes TEXT,
+    evidence_url VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) DEFAULT 'PENDING',
+    description TEXT,
+    entity_type VARCHAR(20) DEFAULT 'LISTING',
+    reporter_email VARCHAR(100),
+    admin_notes TEXT,
+    resolved_at TIMESTAMP,
+    resolved_by VARCHAR(36),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Insert Dummy Users
 INSERT INTO users (id, username, email, password, full_name, student_id, bio, profile_image_url, is_verified) VALUES
 ('user-001', 'sarah_j', 'sarah.johnson@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Sarah Johnson', 'SJSU001', 'Computer Science student, love coding and helping others!', '/avatars/sarah.jpg', true),

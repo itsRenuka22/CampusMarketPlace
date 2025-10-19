@@ -8,6 +8,7 @@ import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
 import AIAssistant from "@/components/AIAssistant";
+import ReportForm from "@/components/ReportForm";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
@@ -335,10 +336,16 @@ export default function ListingDetail() {
                   Chat with Seller
                 </Button>
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" data-testid="button-report">
-                    <Flag className="mr-2 w-4 h-4" />
-                    Report
-                  </Button>
+                  <ReportForm 
+                    listingId={listing.id} 
+                    listingTitle={listing.title}
+                    trigger={
+                      <Button variant="outline" data-testid="button-report">
+                        <Flag className="mr-2 w-4 h-4" />
+                        Report
+                      </Button>
+                    }
+                  />
                   <Button variant="outline" data-testid="button-share">
                     <Share2 className="mr-2 w-4 h-4" />
                     Share

@@ -37,6 +37,17 @@ export interface Message {
   listingId?: string;
 }
 
+export interface Report {
+  id: string;
+  listingId: string;
+  userId: string;
+  reason: 'SPAM' | 'FRAUD' | 'INAPPROPRIATE_CONTENT' | 'OTHER';
+  notes?: string;
+  evidenceUrl?: string;
+  createdAt: string;
+  status: 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED';
+}
+
 export interface SearchParams {
   title?: string;
   category?: string;
@@ -359,6 +370,88 @@ class ApiService {
   async markConversationAsRead(conversationId: string): Promise<void> {
     return this.request<void>(`/messages/conversation/${conversationId}/read`, {
       method: 'PUT',
+    });
+  }
+
+  // Report API
+  async submitReport(listingId: string, reportData: Partial<Report>): Promise<void> {
+    if (!listingId || !reportData.reason) {
+      throw new Error('Invalid report data: listingId and reason are required');
+    }
+
+    const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+    const userId = currentUser.id;
+    
+    if (!userId) {
+      throw new Error('User not authenticated. Please log in to submit a report.');
+    }
+
+    // Validate report data
+    const validReasons = ['SPAM', 'FRAUD', 'INAPPROPRIATE_CONTENT', 'OTHER'];
+    if (!validReasons.includes(reportData.reason)) {
+      throw new Error('Invalid report reason');
+    }
+
+    // Validate evidence URL if provided
+    if (reportData.evidenceUrl) {
+      try {
+        new URL(reportData.evidenceUrl);
+      } catch {
+        throw new Error('Invalid evidence URL format');
+      }
+    }
+
+    // Send data in the format expected by the backend
+    const requestData = {
+      userId: userId,
+      reason: reportData.reason,
+      notes: reportData.notes || null,
+      evidenceUrl: reportData.evidenceUrl || null
+    };
+
+    return this.request<void>(`/reports/${listingId}`, {
+      method: 'POST',
+      body: JSON.stringify(requestData),
+    });
+  }
+
+  async getUserReports(userId: string): Promise<Report[]> {
+    return this.request<Report[]>(`/reports/user/${userId}`);
+  }
+
+  async getMyReports(): Promise<Report[]> {
+    const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+    const userId = currentUser.id;
+    
+    if (!userId) {
+      throw new Error('User not authenticated');
+    }
+    
+    return this.request<Report[]>(`/reports/user/${userId}`);
+  }
+
+  // Admin Report API
+  async getAllReports(status?: string, reason?: string, listingId?: string): Promise<Report[]> {
+    const params = new URLSearchParams();
+    if (status) params.append('status', status);
+    if (reason) params.append('reason', reason);
+    if (listingId) params.append('listingId', listingId);
+    
+    const queryString = params.toString();
+    const endpoint = queryString ? `/admin/reports?${queryString}` : '/admin/reports';
+    
+    return this.request<Report[]>(endpoint);
+  }
+
+  async dismissReport(reportId: string): Promise<void> {
+    return this.request<void>(`/admin/reports/${reportId}/dismiss`, {
+      method: 'POST',
+    });
+  }
+
+  async resolveReport(reportId: string): Promise<void> {
+    return this.request<void>(`/admin/reports/${reportId}/resolve`, {
+      method: 'POST',
     });
   }
 }

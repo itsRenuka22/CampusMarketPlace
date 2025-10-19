@@ -2,7 +2,7 @@ import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Users, Package, MessageSquare, Settings, Shield } from "lucide-react";
+import { Users, Package, MessageSquare, Settings, Shield, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 
@@ -135,7 +135,15 @@ export default function Admin() {
               <CardDescription>Manage system settings and content</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Button 
+                  variant="outline" 
+                  className="h-20 flex-col gap-2"
+                  onClick={() => setLocation("/admin/reports")}
+                >
+                  <AlertTriangle className="w-6 h-6" />
+                  Reports & Moderation
+                </Button>
                 <Button variant="outline" className="h-20 flex-col gap-2">
                   <Users className="w-6 h-6" />
                   Manage Users

@@ -13,6 +13,7 @@ import ListingDetail from "@/pages/ListingDetail";
 import Dashboard from "@/pages/Dashboard";
 import Messages from "@/pages/Messages";
 import Admin from "@/pages/Admin";
+import AdminReports from "@/pages/AdminReports";
 
 function Router() {
   return (
@@ -25,6 +26,7 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/messages" component={Messages} />
       <Route path="/admin" component={Admin} />
+      <Route path="/admin/reports" component={AdminReports} />
       <Route component={NotFound} />
     </Switch>
   );
