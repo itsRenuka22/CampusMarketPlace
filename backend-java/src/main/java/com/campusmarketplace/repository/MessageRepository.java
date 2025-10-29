@@ -32,6 +32,9 @@ public interface MessageRepository extends JpaRepository<Message, String> {
     
     @Query("SELECT COUNT(m) FROM Message m WHERE m.receiver.id = :userId AND m.isRead = false")
     Long countUnreadMessagesByUserId(@Param("userId") String userId);
+
+       // Count messages created after a given timestamp (used for "messages today")
+       long countByCreatedAtAfter(java.time.LocalDateTime from);
     
     @Query("SELECT m FROM Message m WHERE m.receiver.id = :userId AND m.isRead = false ORDER BY m.createdAt DESC")
     List<Message> findUnreadMessagesByUserId(@Param("userId") String userId);

@@ -3,4 +3,5 @@ export default {
     tailwindcss: {},
     autoprefixer: {},
   },
-}
+  from: undefined, // Explicitly set the `from` option to avoid warnings
+};

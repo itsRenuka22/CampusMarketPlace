@@ -83,6 +83,14 @@ public class User implements UserDetails {
     // UserDetails implementation
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
+        // Grant ROLE_ADMIN to the known admin account(s). For simple dev environments
+        // we treat username 'admin' or email 'admin@sjsu.edu' as admin.
+        if (this.username != null && this.username.equalsIgnoreCase("admin")) {
+            return Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        if (this.email != null && this.email.equalsIgnoreCase("admin@sjsu.edu")) {
+            return Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
         return Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
     }
     

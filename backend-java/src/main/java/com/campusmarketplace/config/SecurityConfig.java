@@ -4,11 +4,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,18 +31,27 @@ public class SecurityConfig {
     }
     
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, TokenAuthenticationFilter tokenFilter) throws Exception {
         http
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authz -> authz
-                .requestMatchers("/api/users/**").permitAll()
-                .requestMatchers("/api/listings/**").permitAll()
-                .requestMatchers("/api/messages/**").permitAll()
-                .requestMatchers("/api/ai/**").permitAll()
+                // allow CORS preflight through without authentication
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                // use Ant-style request matchers to avoid MvcRequestMatcher/HandlerMappingIntrospector
+                // admin endpoints require ADMIN role
+                .requestMatchers(new AntPathRequestMatcher("/api/admin/**")).hasRole("ADMIN")
+                .requestMatchers(new AntPathRequestMatcher("/api/users/**")).permitAll()
+                .requestMatchers(new AntPathRequestMatcher("/api/listings/**")).permitAll()
+                .requestMatchers(new AntPathRequestMatcher("/api/messages/**")).permitAll()
+                .requestMatchers(new AntPathRequestMatcher("/api/ai/**")).permitAll()
+                // default: any other request permitted (adjust if stricter rules desired)
                 .anyRequest().permitAll()
             );
+
+    // register our simple token authentication filter before the UsernamePasswordAuthenticationFilter
+    http.addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class);
         
         return http.build();
     }

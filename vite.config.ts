@@ -36,6 +36,20 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    // Increase warning limit slightly and split vendor code into chunks to keep
+    // individual chunks smaller and improve cacheability.
+    chunkSizeWarningLimit: 700,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('react-dom')) return 'vendor-react';
+            if (id.includes('lucide-react') || id.includes('@radix-ui') || id.includes('@headlessui')) return 'vendor-ui';
+            return 'vendor';
+          }
+        }
+      }
+    }
   },
   server: {
     fs: {

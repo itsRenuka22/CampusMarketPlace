@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
+import DashboardStats from '@/components/DashboardStats';
 
 export default function Dashboard() {
   const [uploadedImages, setUploadedImages] = useState<File[]>([]);
@@ -421,6 +422,10 @@ export default function Dashboard() {
       <main className="pt-24 pb-12 px-4">
         <div className="max-w-6xl mx-auto">
           <h1 className="text-3xl font-bold mb-8" data-testid="text-dashboard-title">Seller Dashboard</h1>
+    {/* Admin / site-wide metrics (only visible to admins) */}
+    { /* DashboardStats now guards by isAdmin internally, so rendering unconditionally is safe, but
+      keep this explicit check to avoid rendering null fragments unnecessarily. */ }
+    {user && user.email === 'admin@sjsu.edu' || user && user.username === 'admin' ? <DashboardStats /> : null}
           
                  <Tabs value={activeTab} onValueChange={setActiveTab}>
                        <TabsList className="mb-6">

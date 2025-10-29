@@ -16,17 +16,18 @@ public class ReportService {
 
     // ✅ Submit a new report
     public void submitReport(Report report) {
-        if (report.getListingId() == null || report.getListingId().isEmpty()) {
+        // Validation fixes — use null checks instead of isEmpty()
+        if (report.getListingId() == null || report.getListingId().isBlank()) {
             throw new IllegalArgumentException("Listing ID is required.");
         }
-        if (report.getUserId() == null || report.getUserId().isEmpty()) {
+        if (report.getUserId() == null || report.getUserId().isBlank()) {
             throw new IllegalArgumentException("User ID is required.");
         }
-        if (report.getReason() == null || report.getReason().isEmpty()) {
+        if (report.getReason() == null) {
             throw new IllegalArgumentException("Reason is required.");
         }
 
-        // Default fields
+        // Default values
         if (report.getCreatedAt() == null) {
             report.setCreatedAt(LocalDateTime.now());
         }
@@ -43,12 +44,12 @@ public class ReportService {
         reportRepository.save(report);
     }
 
-    // ✅ Get reports by user
+    // ✅ Get reports by user (userId is a String UUID)
     public List<Report> getReportsByUser(String userId) {
         return reportRepository.findByUserId(userId);
     }
 
-    // ✅ Get reports by listing
+    // ✅ Get reports by listing (listingId is a String UUID)
     public List<Report> getReportsByListing(String listingId) {
         return reportRepository.findByListingId(listingId);
     }
@@ -71,30 +72,30 @@ public class ReportService {
 
     // ✅ Get reports by reason
     public List<Report> getReportsByReason(Report.Reason reason) {
-        return reportRepository.findByReason(reason.toString());
+        return reportRepository.findByReason(reason);
     }
 
     // ✅ Get report by ID
-    public Report getReportById(String reportId) {
+    public Report getReportById(Long reportId) {
         return reportRepository.findById(reportId)
                 .orElseThrow(() -> new IllegalArgumentException("Report not found with ID: " + reportId));
     }
 
     // ✅ Resolve report
-    public void resolveReport(String reportId, String adminUserId) {
+    public void resolveReport(Long reportId, Long adminUserId) {
         Report report = getReportById(reportId);
         report.setStatus("RESOLVED");
-        report.setResolvedBy(adminUserId);
+        report.setResolvedBy(String.valueOf(adminUserId)); // convert Long → String for resolvedBy field
         report.setResolvedAt(LocalDateTime.now());
         report.setUpdatedAt(LocalDateTime.now());
         reportRepository.save(report);
     }
 
     // ✅ Dismiss report
-    public void dismissReport(String reportId, String adminUserId) {
+    public void dismissReport(Long reportId, Long adminUserId) {
         Report report = getReportById(reportId);
         report.setStatus("DISMISSED");
-        report.setResolvedBy(adminUserId);
+        report.setResolvedBy(String.valueOf(adminUserId));
         report.setResolvedAt(LocalDateTime.now());
         report.setUpdatedAt(LocalDateTime.now());
         reportRepository.save(report);

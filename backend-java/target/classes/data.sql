@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS messages (
 
 -- Create Reports Table
 CREATE TABLE IF NOT EXISTS reports (
-    id VARCHAR(36) PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    id BIGINT PRIMARY KEY DEFAULT nextval('reports_id_seq'),
     entity_id VARCHAR(36) NOT NULL,
     reporter_id VARCHAR(36) NOT NULL,
     report_type VARCHAR(50) NOT NULL,
@@ -146,3 +146,45 @@ CREATE INDEX IF NOT EXISTS idx_messages_listing ON messages(listing_id);
 -- Update timestamps
 UPDATE users SET updated_at = CURRENT_TIMESTAMP;
 UPDATE listings SET updated_at = CURRENT_TIMESTAMP;
+
+-- Update Reports Table to Add Default Values for New Columns
+-- Safely migrate the id column to BIGINT
+DO $$
+BEGIN
+    -- Step 1: Create a temporary column with BIGINT type and auto-increment values
+    ALTER TABLE reports ADD COLUMN temp_id BIGINT GENERATED ALWAYS AS IDENTITY;
+
+    -- Step 2: Drop the old id column
+    ALTER TABLE reports DROP COLUMN id;
+
+    -- Step 3: Rename the temporary column to id
+    ALTER TABLE reports RENAME COLUMN temp_id TO id;
+
+    -- Step 4: Set the id column as the primary key
+    ALTER TABLE reports ADD PRIMARY KEY (id);
+END $$;
+
+-- Add default values for new columns
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS listing_id BIGINT DEFAULT 0;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS reason VARCHAR(255) DEFAULT 'OTHER';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS user_id BIGINT DEFAULT 0;
+
+-- Create Settings Table for application-level system settings
+CREATE TABLE IF NOT EXISTS settings (
+    key VARCHAR(255) PRIMARY KEY,
+    value JSONB,
+    updated_by VARCHAR(100),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Audit table for settings changes
+CREATE TABLE IF NOT EXISTS settings_audit (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    key_name VARCHAR(255),
+    old_value JSONB,
+    new_value JSONB,
+    changed_by VARCHAR(100),
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    operation VARCHAR(20)
+);
+CREATE INDEX IF NOT EXISTS idx_settings_audit_key ON settings_audit(key_name);

@@ -38,14 +38,25 @@ export interface Message {
 }
 
 export interface Report {
-  id: string;
+  id: number;
   listingId: string;
   userId: string;
   reason: 'SPAM' | 'FRAUD' | 'INAPPROPRIATE_CONTENT' | 'OTHER';
   notes?: string;
   evidenceUrl?: string;
   createdAt: string;
-  status: 'OPEN' | 'UNDER_REVIEW' | 'RESOLVED';
+  status: 'OPEN' | 'PENDING' | 'UNDER_REVIEW' | 'RESOLVED';
+}
+
+export interface ModerationAction {
+  id: number;
+  adminId: string;
+  action: string;
+  reportId?: number | null;
+  listingId?: string | null;
+  reason?: string | null;
+  notes?: string | null;
+  createdAt: string;
 }
 
 export interface SearchParams {
@@ -169,6 +180,11 @@ class ApiService {
   async checkEmail(email: string): Promise<boolean> {
     const response = await this.request<boolean>(`/users/check-email?email=${email}`);
     return response;
+  }
+
+  // Admin: fetch all users
+  async getAllUsers(): Promise<User[]> {
+    return this.request<User[]>(`/users`);
   }
 
   // Listing API
@@ -381,7 +397,7 @@ class ApiService {
 
     const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
     const userId = currentUser.id;
-    
+
     if (!userId) {
       throw new Error('User not authenticated. Please log in to submit a report.');
     }
@@ -401,17 +417,30 @@ class ApiService {
       }
     }
 
-    // Send data in the format expected by the backend
-    const requestData = {
-      userId: userId,
-      reason: reportData.reason,
-      notes: reportData.notes || null,
-      evidenceUrl: reportData.evidenceUrl || null
+    // Include userId in the payload
+    const payload = {
+      ...reportData,
+      userId,
     };
 
-    return this.request<void>(`/reports/${listingId}`, {
+    console.log('Submitting report with payload:', payload); // Log the payload
+
+    const url = `/admin/reports/${listingId}`; // Ensure the correct endpoint is used
+    await this.request<void>(url, {
       method: 'POST',
-      body: JSON.stringify(requestData),
+      body: JSON.stringify(payload),
+    });
+  }
+
+  // Moderation / Audit APIs
+  async getModerationActions(): Promise<ModerationAction[]> {
+    return this.request<ModerationAction[]>('/admin/moderation/actions');
+  }
+
+  async performModerationAction(request: { reportId: number; action: string; notes?: string }): Promise<ModerationAction> {
+    return this.request<ModerationAction>('/admin/moderation/action', {
+      method: 'POST',
+      body: JSON.stringify(request),
     });
   }
 
@@ -443,16 +472,47 @@ class ApiService {
     return this.request<Report[]>(endpoint);
   }
 
-  async dismissReport(reportId: string): Promise<void> {
+  async dismissReport(reportId: string | number): Promise<void> {
     return this.request<void>(`/admin/reports/${reportId}/dismiss`, {
       method: 'POST',
     });
   }
 
-  async resolveReport(reportId: string): Promise<void> {
+  async resolveReport(reportId: string | number): Promise<void> {
     return this.request<void>(`/admin/reports/${reportId}/resolve`, {
       method: 'POST',
     });
+  }
+
+  // Settings API (GET list, GET single, PUT single, PATCH batch)
+  async getAllSettings(): Promise<{ key: string; value: any }[]> {
+    return this.request<{ key: string; value: any }[]>('/admin/settings');
+  }
+
+  async getSetting(key: string): Promise<any> {
+    return this.request<any>(`/admin/settings/${encodeURIComponent(key)}`);
+  }
+
+  async updateSetting(key: string, value: any): Promise<void> {
+    return this.request<void>(`/admin/settings/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ value }),
+    });
+  }
+
+  async batchUpdateSettings(items: { key: string; value: any }[]): Promise<void> {
+    return this.request<void>('/admin/settings/batch', {
+      method: 'PATCH',
+      body: JSON.stringify({ items }),
+    });
+  }
+
+  async getDashboardStats(): Promise<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }> {
+    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/stats');
+  }
+
+  async getSettingAudit(key: string): Promise<any[]> {
+    return this.request<any[]>(`/admin/settings/audit?key=${encodeURIComponent(key)}`);
   }
 }
 

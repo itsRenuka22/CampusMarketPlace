@@ -10,26 +10,38 @@ import { Label } from "@/components/ui/label";
 import { Shield, AlertTriangle, CheckCircle, Clock, FileText, Plus, Filter } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
-import { apiService, Report } from "@/services/api";
+import { apiService, Report, ModerationAction } from "@/services/api";
 import { toast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
+import { Input } from "@/components/ui/input";
 
 export default function AdminReports() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isLoading } = useAuth();
   const [, setLocation] = useLocation();
   const [reports, setReports] = useState<Report[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>("ALL");
+  const [view, setView] = useState<'reports' | 'audit'>('reports');
+  const [auditActions, setAuditActions] = useState<ModerationAction[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [actionDialogOpen, setActionDialogOpen] = useState(false);
   const [actionType, setActionType] = useState<'dismiss' | 'resolve'>('dismiss');
   const [adminNotes, setAdminNotes] = useState('');
+  const [processingReportId, setProcessingReportId] = useState<number | null>(null);
+  // Submit report dialog state
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+  const [submitListingId, setSubmitListingId] = useState('');
+  const [submitReason, setSubmitReason] = useState<'SPAM' | 'FRAUD' | 'INAPPROPRIATE_CONTENT' | 'OTHER' | ''>('');
+  const [submitNotes, setSubmitNotes] = useState('');
+  const [submitEvidenceUrl, setSubmitEvidenceUrl] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  // Redirect non-admin users
-  if (!isAdmin) {
-    setLocation("/dashboard");
-    return null;
-  }
+  // Redirect non-admin users (wait for auth to finish loading first)
+  useEffect(() => {
+    if (!isLoading && !isAdmin) {
+      setLocation('/dashboard');
+    }
+  }, [isAdmin, isLoading, setLocation]);
 
   const loadReports = async () => {
     try {
@@ -42,10 +54,19 @@ export default function AdminReports() {
       toast({
         title: "Error",
         description: "Failed to load reports. Please try again.",
-        variant: "destructive",
       });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAuditActions = async () => {
+    try {
+      const actions = await apiService.getModerationActions();
+      setAuditActions(actions || []);
+    } catch (error) {
+      console.error('Error loading audit actions:', error);
+      toast({ title: 'Error', description: 'Failed to load audit logs.' });
     }
   };
 
@@ -53,18 +74,27 @@ export default function AdminReports() {
     loadReports();
   }, [filter]);
 
+  useEffect(() => {
+    if (view === 'audit') {
+      loadAuditActions();
+    }
+  }, [view]);
+
   const handleReportAction = async () => {
     if (!selectedReport) return;
 
+    let reportId = selectedReport.id as number;
+    setProcessingReportId(reportId);
+
     try {
       if (actionType === 'dismiss') {
-        await apiService.dismissReport(selectedReport.id);
+        await apiService.dismissReport(reportId);
         toast({
           title: "Report Dismissed",
           description: "The report has been dismissed successfully.",
         });
       } else {
-        await apiService.resolveReport(selectedReport.id);
+        await apiService.resolveReport(reportId);
         toast({
           title: "Report Resolved",
           description: "The report has been resolved successfully.",
@@ -74,7 +104,7 @@ export default function AdminReports() {
       setActionDialogOpen(false);
       setSelectedReport(null);
       setAdminNotes('');
-      loadReports(); // Refresh the list
+      await loadReports(); // Refresh the list
     } catch (error) {
       console.error('Error processing report:', error);
       toast({
@@ -82,12 +112,16 @@ export default function AdminReports() {
         description: "Failed to process report. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      setProcessingReportId(null);
+      setActionDialogOpen(false);
     }
   };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'OPEN':
+      case 'PENDING':
         return <Badge variant="destructive">Open</Badge>;
       case 'UNDER_REVIEW':
         return <Badge variant="secondary">Under Review</Badge>;
@@ -148,15 +182,21 @@ export default function AdminReports() {
 
           {/* Navigation Tabs */}
           <div className="flex items-center gap-2 mb-6">
-            <Button variant="default" className="bg-blue-600 hover:bg-blue-700">
+            <Button
+              variant={view === 'reports' ? 'default' : 'outline'}
+              onClick={() => setView('reports')}
+            >
               <AlertTriangle className="w-4 h-4 mr-2" />
               Reports
             </Button>
-            <Button variant="outline">
+            <Button
+              variant={view === 'audit' ? 'default' : 'outline'}
+              onClick={() => setView('audit')}
+            >
               <FileText className="w-4 h-4 mr-2" />
               Audit Logs
             </Button>
-            <Button variant="destructive" className="ml-auto">
+            <Button variant="destructive" className="ml-auto" onClick={() => setSubmitDialogOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
               Submit Report
             </Button>
@@ -201,8 +241,9 @@ export default function AdminReports() {
             </CardContent>
           </Card>
 
-          {/* Reports List */}
-          <Card>
+          {/* Reports List or Audit Logs */}
+          {view === 'reports' ? (
+            <Card>
             <CardHeader>
               <CardTitle>Reports</CardTitle>
               <CardDescription>
@@ -257,7 +298,7 @@ export default function AdminReports() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            {report.status === 'OPEN' && (
+                            {(report.status === 'OPEN' || report.status === 'PENDING') && (
                               <>
                                 <Button
                                   variant="outline"
@@ -267,8 +308,9 @@ export default function AdminReports() {
                                     setActionType('dismiss');
                                     setActionDialogOpen(true);
                                   }}
+                                  disabled={processingReportId === report.id}
                                 >
-                                  Dismiss
+                                  {processingReportId === report.id ? 'Processing...' : 'Dismiss'}
                                 </Button>
                                 <Button
                                   variant="default"
@@ -278,8 +320,9 @@ export default function AdminReports() {
                                     setActionType('resolve');
                                     setActionDialogOpen(true);
                                   }}
+                                  disabled={processingReportId === report.id}
                                 >
-                                  Resolve
+                                  {processingReportId === report.id ? 'Processing...' : 'Resolve'}
                                 </Button>
                               </>
                             )}
@@ -291,7 +334,44 @@ export default function AdminReports() {
                 </div>
               )}
             </CardContent>
-          </Card>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Audit Logs</CardTitle>
+                <CardDescription>
+                  {`${auditActions.length} action(s) found`}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {auditActions.length === 0 ? (
+                  <div className="flex items-center justify-center py-12">
+                    <div className="text-center">
+                      <AlertTriangle className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                      <p className="text-muted-foreground">No audit logs found</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {auditActions.map((a) => (
+                      <Card key={a.id} className="p-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-sm font-medium">{a.action}</p>
+                            <p className="text-xs text-muted-foreground">By Admin: {a.adminId}</p>
+                            {a.reportId && <p className="text-xs">Report ID: {a.reportId}</p>}
+                            {a.listingId && <p className="text-xs">Listing ID: {a.listingId}</p>}
+                            {a.notes && <p className="text-sm mt-1">{a.notes}</p>}
+                          </div>
+                          <div className="text-xs text-muted-foreground">{formatDate(a.createdAt)}</div>
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </main>
 
@@ -334,6 +414,99 @@ export default function AdminReports() {
                 onClick={handleReportAction}
               >
                 {actionType === 'dismiss' ? 'Dismiss' : 'Resolve'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Submit Report Dialog */}
+      <Dialog open={submitDialogOpen} onOpenChange={setSubmitDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit Report</DialogTitle>
+            <DialogDescription>
+              Create a new report for a listing. Listing ID and reason are required.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="listingId">Listing ID</Label>
+              <Input
+                id="listingId"
+                placeholder="e.g. 12345"
+                value={submitListingId}
+                onChange={(e) => setSubmitListingId(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="reason">Reason</Label>
+              <Select value={submitReason} onValueChange={(v) => setSubmitReason(v as any)}>
+                <SelectTrigger id="reason">
+                  <SelectValue placeholder="Select reason" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SPAM">SPAM</SelectItem>
+                  <SelectItem value="FRAUD">FRAUD</SelectItem>
+                  <SelectItem value="INAPPROPRIATE_CONTENT">INAPPROPRIATE_CONTENT</SelectItem>
+                  <SelectItem value="OTHER">OTHER</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="notes">Notes (optional)</Label>
+              <Textarea id="notes" value={submitNotes} onChange={(e) => setSubmitNotes(e.target.value)} rows={4} />
+            </div>
+
+            <div>
+              <Label htmlFor="evidence">Evidence URL (optional)</Label>
+              <Input id="evidence" placeholder="https://example.com/image.jpg" value={submitEvidenceUrl} onChange={(e) => setSubmitEvidenceUrl(e.target.value)} />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setSubmitDialogOpen(false)}>Cancel</Button>
+              <Button
+                onClick={async () => {
+                  // Validate
+                  if (!submitListingId.trim()) {
+                    toast({ title: 'Validation', description: 'Listing ID is required' });
+                    return;
+                  }
+                  if (!submitReason) {
+                    toast({ title: 'Validation', description: 'Reason is required' });
+                    return;
+                  }
+
+                  setSubmitting(true);
+                  try {
+                    await apiService.submitReport(submitListingId.trim(), {
+                      reason: submitReason as any,
+                      notes: submitNotes || undefined,
+                      evidenceUrl: submitEvidenceUrl || undefined,
+                    });
+
+                    toast({ title: 'Success', description: 'Report submitted successfully.' });
+                    setSubmitDialogOpen(false);
+                    setSubmitListingId('');
+                    setSubmitReason('');
+                    setSubmitNotes('');
+                    setSubmitEvidenceUrl('');
+                    // refresh reports
+                    setFilter('ALL');
+                    await loadReports();
+                  } catch (err) {
+                    console.error('Submit report failed', err);
+                    toast({ title: 'Error', description: 'Failed to submit report', variant: 'destructive' });
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+                disabled={submitting}
+              >
+                {submitting ? 'Submitting...' : 'Submit'}
               </Button>
             </div>
           </div>

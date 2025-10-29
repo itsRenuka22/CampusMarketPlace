@@ -21,6 +21,7 @@ export default function Signup() {
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [emailError, setEmailError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   
   const { signup } = useAuth();
   const [, setLocation] = useLocation();
@@ -50,73 +51,69 @@ export default function Signup() {
   };
 
   const passwordsMatch = password === confirmPassword && confirmPassword !== "";
+  const isFormValid = () => {
+    if (!fullName) return false;
+    if (!email) return false;
+    if (emailError) return false;
+    if (!studentId) return false;
+    if (password.length < 8) return false;
+    if (!passwordsMatch) return false;
+    if (!agreedToTerms) return false;
+    return true;
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!fullName || !email || !studentId || !password || !confirmPassword) {
-      toast({
-        title: "Missing Information",
-        description: "Please fill in all fields",
-        variant: "destructive",
-      });
-      return;
-    }
+    setServerError(null);
 
-    if (emailError) {
+    if (!isFormValid()) {
       toast({
-        title: "Invalid Email",
-        description: "Please use a valid SJSU email address",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!passwordsMatch) {
-      toast({
-        title: "Password Mismatch",
-        description: "Passwords do not match",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (!agreedToTerms) {
-      toast({
-        title: "Terms Required",
-        description: "Please agree to the Terms of Service and Privacy Policy",
+        title: "Invalid or missing fields",
+        description: "Please complete the form correctly before continuing.",
         variant: "destructive",
       });
       return;
     }
 
     setIsSubmitting(true);
-    
+
     try {
       const success = await signup(email, password, fullName, studentId);
-      
+
       if (success) {
         toast({
           title: "Account Created!",
           description: "Welcome to the SJSU marketplace community!",
         });
         setLocation("/dashboard");
-      } else {
-        toast({
-          title: "Account Creation Failed",
-          description: "Email already exists or something went wrong. Please try again.",
-          variant: "destructive",
-        });
+        return;
       }
-    } catch (error) {
+
+      setServerError('Account creation failed. The email may already be registered.');
+      toast({
+        title: "Account Creation Failed",
+        description: "Email already exists or something went wrong. Please try again.",
+        variant: "destructive",
+      });
+    } catch (error: any) {
+      const message = error?.message || 'Something went wrong. Please try again.';
+      setServerError(message);
       toast({
         title: "Signup Error",
-        description: "Something went wrong. Please try again.",
+        description: message,
         variant: "destructive",
       });
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleGoogleSignup = () => {
+    toast({
+      title: 'Not implemented',
+      description: 'Google SSO is not configured in development.',
+      variant: 'default'
+    });
   };
 
   return (
@@ -262,16 +259,20 @@ export default function Signup() {
               />
               <label htmlFor="terms" className="text-sm leading-none">
                 I agree to the{" "}
-                <Link href="/terms"><a className="text-primary hover:underline">Terms of Service</a></Link>
+                <Link href="/terms">
+                  <span className="text-primary hover:underline">Terms of Service</span>
+                </Link>
                 {" "}and{" "}
-                <Link href="/privacy"><a className="text-primary hover:underline">Privacy Policy</a></Link>
+                <Link href="/privacy">
+                  <span className="text-primary hover:underline">Privacy Policy</span>
+                </Link>
               </label>
             </div>
 
             <Button 
               type="submit" 
               className="w-full h-12" 
-              disabled={!agreedToTerms || isSubmitting}
+              disabled={!isFormValid() || isSubmitting}
               data-testid="button-create-account"
             >
               {isSubmitting ? "Creating Account..." : "Create Account"}
@@ -287,7 +288,7 @@ export default function Signup() {
             </div>
           </div>
 
-          <Button variant="outline" className="w-full h-12" data-testid="button-google-signup">
+          <Button variant="outline" className="w-full h-12" data-testid="button-google-signup" onClick={handleGoogleSignup}>
             <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
               <path fill="currentColor" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
               <path fill="currentColor" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -299,13 +300,16 @@ export default function Signup() {
           <p className="text-xs text-center text-muted-foreground italic">
             Google accounts must be @sjsu.edu
           </p>
+          {serverError && (
+            <p className="text-sm text-destructive mt-2" data-testid="text-server-error">{serverError}</p>
+          )}
 
           <p className="text-center text-sm">
             Already have an account?{" "}
             <Link href="/login">
-              <a className="text-primary hover:underline font-medium" data-testid="link-login">
+              <span className="text-primary hover:underline font-medium" data-testid="link-login">
                 Log in
-              </a>
+              </span>
             </Link>
           </p>
         </CardContent>

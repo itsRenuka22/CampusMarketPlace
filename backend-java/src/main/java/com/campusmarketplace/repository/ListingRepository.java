@@ -40,4 +40,7 @@ public interface ListingRepository extends JpaRepository<Listing, String> {
     Page<Listing> searchByText(@Param("query") String query, Pageable pageable);
     
     List<Listing> findTop10ByStatusOrderByCreatedAtDesc(Listing.ListingStatus status);
+
+       // Count helper for stats
+       long countByStatus(Listing.ListingStatus status);
 }

@@ -18,9 +18,9 @@ public class AdminReportController {
 
     @GetMapping
     public ResponseEntity<List<Report>> getReports(
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String reason,
-            @RequestParam(required = false) String listingId) {
+        @RequestParam(required = false) String status,
+        @RequestParam(required = false) String reason,
+        @RequestParam(required = false) String listingId) {
 
         try {
             List<Report> reports;
@@ -44,8 +44,8 @@ public class AdminReportController {
                 } catch (Exception ex) {
                     return ResponseEntity.badRequest().body(Collections.emptyList());
                 }
-            } else if (listingId != null && !listingId.isEmpty()) {
-                reports = reportService.getReportsByListing(listingId.trim());
+            } else if (listingId != null && !listingId.isBlank()) {
+                reports = reportService.getReportsByListing(listingId);
             } else {
                 reports = reportService.getAllReports();
             }
@@ -58,12 +58,9 @@ public class AdminReportController {
     }
 
     @PostMapping("/{reportId}/dismiss")
-    public ResponseEntity<String> dismissReport(@PathVariable String reportId) {
+    public ResponseEntity<String> dismissReport(@PathVariable Long reportId) {
         try {
             Report report = reportService.getReportById(reportId);
-            if (report == null) {
-                return ResponseEntity.badRequest().body("Report not found with ID: " + reportId);
-            }
             report.setStatus("DISMISSED");
             reportService.updateReport(report);
             return ResponseEntity.ok("Report dismissed successfully.");
@@ -76,12 +73,9 @@ public class AdminReportController {
     }
 
     @PostMapping("/{reportId}/resolve")
-    public ResponseEntity<String> resolveReport(@PathVariable String reportId) {
+    public ResponseEntity<String> resolveReport(@PathVariable Long reportId) {
         try {
             Report report = reportService.getReportById(reportId);
-            if (report == null) {
-                return ResponseEntity.badRequest().body("Report not found with ID: " + reportId);
-            }
             report.setStatus("RESOLVED");
             reportService.updateReport(report);
             return ResponseEntity.ok("Report resolved successfully.");
@@ -101,6 +95,24 @@ public class AdminReportController {
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.internalServerError().body(Collections.emptyList());
+        }
+    }
+
+    @PostMapping("/{listingId}")
+    public ResponseEntity<String> submitReport(
+            @PathVariable String listingId,
+            @RequestBody Report report) {
+        try {
+            // Log incoming request for debugging
+            System.out.println("[AdminReportController] submitReport called with listingId=" + listingId + ", body=" + report);
+            report.setListingId(listingId);
+            reportService.submitReport(report);
+            return ResponseEntity.ok("Report submitted successfully.");
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.internalServerError().body("Failed to submit report. Please try again.");
         }
     }
 }

@@ -1,3 +1,4 @@
+import React from "react";
 import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -7,13 +8,22 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
 
 export default function Admin() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isLoading } = useAuth();
   const [, setLocation] = useLocation();
 
-  // Redirect non-admin users
-  if (!isAdmin) {
-    setLocation("/dashboard");
-    return null;
+  // Redirect non-admin users using effect to avoid side-effects during render
+  React.useEffect(() => {
+    if (!isLoading && !isAdmin) {
+      setLocation('/dashboard');
+    }
+  }, [isAdmin, isLoading, setLocation]);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   // Mock admin data
@@ -89,7 +99,7 @@ export default function Admin() {
                     </div>
                   ))}
                 </div>
-                <Button variant="outline" className="w-full mt-4">
+                <Button variant="outline" className="w-full mt-4" onClick={() => setLocation('/admin/users')}>
                   View All Users
                 </Button>
               </CardContent>
@@ -121,7 +131,7 @@ export default function Admin() {
                     </div>
                   ))}
                 </div>
-                <Button variant="outline" className="w-full mt-4">
+                <Button variant="outline" className="w-full mt-4" onClick={() => setLocation('/admin/listings')}>
                   View All Listings
                 </Button>
               </CardContent>
@@ -139,20 +149,20 @@ export default function Admin() {
                 <Button 
                   variant="outline" 
                   className="h-20 flex-col gap-2"
-                  onClick={() => setLocation("/admin/reports")}
+                  onClick={() => setLocation('/admin/reports')}
                 >
                   <AlertTriangle className="w-6 h-6" />
                   Reports & Moderation
                 </Button>
-                <Button variant="outline" className="h-20 flex-col gap-2">
+                <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => setLocation('/admin/users')}>
                   <Users className="w-6 h-6" />
                   Manage Users
                 </Button>
-                <Button variant="outline" className="h-20 flex-col gap-2">
+                <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => setLocation('/admin/listings')}>
                   <Package className="w-6 h-6" />
                   Moderate Listings
                 </Button>
-                <Button variant="outline" className="h-20 flex-col gap-2">
+                <Button variant="outline" className="h-20 flex-col gap-2" onClick={() => setLocation('/admin/settings')}>
                   <Settings className="w-6 h-6" />
                   System Settings
                 </Button>
