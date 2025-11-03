@@ -1,63 +1,28 @@
-# --- OS junk ---
+# OS / editor
 .DS_Store
-Thumbs.db
-
-# --- IDE / editor ---
 .vscode/
 .idea/
-*.iml
-*.ipr
-*.iws
-.project
-.classpath
-.settings/
+*.code-workspace
 
-# --- Logs & temp ---
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-hs_err_pid*
-replay_pid*
-.tmp/
-.cache/
-
-# --- Env files (keep samples) ---
-.env
-.env.* 
-!/.env.sample
-!/client/.env.sample
-
-# --- Node / Frontend (root or client/) ---
+# Node / Vite builds
 node_modules/
 dist/
-coverage/
 .vite/
 client/node_modules/
 client/dist/
-client/coverage/
 client/.vite/
 
-# --- Java / Maven ---
+# Java / Maven
 backend-java/target/
 *.jar
-*.war
-*.ear
-# keep Maven wrapper jar
 !**/.mvn/wrapper/maven-wrapper.jar
 
-# --- Docker artifacts (optional) ---
-docker-compose.override.yml
+# Env & misc
+.env
+.env.*
+!.env.sample
+!client/.env.sample
 
-# --- Uploads (large binaries) ---
+# Uploads (keep folder, not files)
 backend-java/uploads/*
 !backend-java/uploads/.gitkeep
-backend-java/target/
-*.jar
-node_modules/
-client/node_modules/
-dist/
-client/dist/
-.env
-.DS_Store
