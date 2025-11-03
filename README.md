@@ -71,6 +71,7 @@ open http://localhost:3000
 
 The backend will start on `http://localhost:8080`
 The frontend will start on `http://localhost:3000`
+The chatbot functionality is still being developed and not fully functional.
 
 ## 🔧 Configuration
 
