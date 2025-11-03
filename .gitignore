@@ -53,3 +53,11 @@ docker-compose.override.yml
 # --- Uploads (large binaries) ---
 backend-java/uploads/*
 !backend-java/uploads/.gitkeep
+backend-java/target/
+*.jar
+node_modules/
+client/node_modules/
+dist/
+client/dist/
+.env
+.DS_Store
