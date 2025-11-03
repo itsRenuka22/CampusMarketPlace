@@ -45,4 +45,17 @@ file:
 
 # CORS Configuration
 cors:
-  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:5000}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5000}
+
+# Gemini API Configuration
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  model: ${GEMINI_MODEL:gemini-1.5-flash}
+  max-tokens: ${GEMINI_MAX_TOKENS:500}
+  temperature: ${GEMINI_TEMPERATURE:0.7}
+
+# Chatbot Configuration
+chatbot:
+  max-history-messages: ${CHATBOT_MAX_HISTORY_MESSAGES:10}
+  session-timeout-minutes: ${CHATBOT_SESSION_TIMEOUT_MINUTES:60}
+  max-results-per-search: ${CHATBOT_MAX_RESULTS_PER_SEARCH:5}

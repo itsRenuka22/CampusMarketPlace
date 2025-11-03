@@ -153,4 +153,9 @@ public class User implements UserDetails {
     public void preUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+    
+    // Additional method for chatbot
+    public boolean isVerified() {
+        return isVerified != null && isVerified;
+    }
 }

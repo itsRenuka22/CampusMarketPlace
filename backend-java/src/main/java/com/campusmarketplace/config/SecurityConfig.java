@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/listings/**").permitAll()
                 .requestMatchers("/api/messages/**").permitAll()
                 .requestMatchers("/api/ai/**").permitAll()
+                .requestMatchers("/api/chatbot/**").permitAll()
                 .anyRequest().permitAll()
             );
         

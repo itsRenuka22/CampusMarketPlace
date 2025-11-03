@@ -55,40 +55,21 @@ git clone <repository-url>
 cd campusMarketPlace/CampusMarketPlace
 ```
 
-### 2. Database Setup
+### 2. Docker
 ```bash
-# Start PostgreSQL service
-sudo service postgresql start
+# First time (or after changing Dockerfiles/compose):
+docker compose up -d --build
 
-# Create database
-createdb campus_marketplace
+# Later runs (no image/compose changes):
+docker compose up -d
+
+# Open the app:
+open http://localhost:3000
 
 # The application will automatically create tables and insert sample data
 ```
 
-### 3. Backend Setup
-```bash
-cd backend-java
-
-# Install dependencies
-mvn clean install
-
-# Start the backend server
-./start-backend.sh
-# OR manually: mvn spring-boot:run
-```
-
 The backend will start on `http://localhost:8080`
-
-### 4. Frontend Setup
-```bash
-# Install dependencies
-npm install
-
-# Start the development server
-npm run dev
-```
-
 The frontend will start on `http://localhost:3000`
 
 ## 🔧 Configuration
