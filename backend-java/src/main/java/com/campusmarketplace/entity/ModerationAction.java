@@ -15,13 +15,16 @@ public class ModerationAction {
     private Long reportId; // Link to the report
 
     @Column(nullable = false)
-    private Long adminId; // Admin who performed this action
+    private String adminId; // Admin who performed this action (supports numeric IDs or UUIDs)
 
     @Column(nullable = false)
     private String action; // e.g., "DISMISS", "WARN", "RESOLVE"
 
     @Column(length = 500)
     private String notes; // Optional explanation
+
+    @Column
+    private String listingId; // optional link to the listing affected
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -54,11 +57,11 @@ public class ModerationAction {
         this.reportId = reportId;
     }
 
-    public Long getAdminId() {
+    public String getAdminId() {
         return adminId;
     }
 
-    public void setAdminId(Long adminId) {
+    public void setAdminId(String adminId) {
         this.adminId = adminId;
     }
 
@@ -76,6 +79,14 @@ public class ModerationAction {
 
     public void setNotes(String notes) {
         this.notes = notes;
+    }
+
+    public String getListingId() {
+        return listingId;
+    }
+
+    public void setListingId(String listingId) {
+        this.listingId = listingId;
     }
 
     public LocalDateTime getCreatedAt() {

@@ -25,7 +25,7 @@ export default function AdminReports() {
   const [auditActions, setAuditActions] = useState<ModerationAction[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [actionDialogOpen, setActionDialogOpen] = useState(false);
-  const [actionType, setActionType] = useState<'dismiss' | 'resolve'>('dismiss');
+  const [actionType, setActionType] = useState<'dismiss' | 'resolve' | 'remove'>('dismiss');
   const [adminNotes, setAdminNotes] = useState('');
   const [processingReportId, setProcessingReportId] = useState<number | null>(null);
   // Submit report dialog state
@@ -44,41 +44,55 @@ export default function AdminReports() {
   }, [isAdmin, isLoading, setLocation]);
 
   const loadReports = async () => {
+    let mounted = true;
+    setLoading(true);
     try {
-      setLoading(true);
       const status = filter === "ALL" ? undefined : filter;
-      const reportsData = await apiService.getAllReports(status);
-      setReports(reportsData);
-    } catch (error) {
+      // try once, with a single retry on transient failure
+      try {
+  const reportsData = await apiService.getAllReports(status);
+  if (mounted) setReports((reportsData || []).slice().sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      } catch (err) {
+        // retry once after small delay
+        await new Promise((r) => setTimeout(r, 300));
+  const reportsData = await apiService.getAllReports(status);
+  if (mounted) setReports((reportsData || []).slice().sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      }
+    } catch (error: any) {
       console.error('Error loading reports:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load reports. Please try again.",
-      });
+      toast({ title: "Error", description: error?.message || 'Failed to load reports. Please try again.' });
+      if (mounted) setReports([]);
     } finally {
-      setLoading(false);
+      if (mounted) setLoading(false);
     }
+    return () => { mounted = false; };
   };
 
   const loadAuditActions = async () => {
+    let mounted = true;
     try {
       const actions = await apiService.getModerationActions();
-      setAuditActions(actions || []);
-    } catch (error) {
+      if (mounted) setAuditActions(actions || []);
+    } catch (error: any) {
       console.error('Error loading audit actions:', error);
-      toast({ title: 'Error', description: 'Failed to load audit logs.' });
+      toast({ title: 'Error', description: error?.message || 'Failed to load audit logs.' });
     }
+    return () => { mounted = false; };
   };
 
   useEffect(() => {
-    loadReports();
-  }, [filter]);
+    // Only load reports when auth is resolved and user is admin
+    if (!isLoading && isAdmin) {
+      loadReports();
+    }
+    // when filter changes and user is admin, reload
+  }, [filter, isAdmin, isLoading]);
 
   useEffect(() => {
-    if (view === 'audit') {
+    if (!isLoading && isAdmin && view === 'audit') {
       loadAuditActions();
     }
-  }, [view]);
+  }, [view, isAdmin, isLoading]);
 
   const handleReportAction = async () => {
     if (!selectedReport) return;
@@ -89,16 +103,15 @@ export default function AdminReports() {
     try {
       if (actionType === 'dismiss') {
         await apiService.dismissReport(reportId);
-        toast({
-          title: "Report Dismissed",
-          description: "The report has been dismissed successfully.",
-        });
-      } else {
+        toast({ title: "Report Dismissed", description: "The report has been dismissed successfully." });
+      } else if (actionType === 'resolve') {
         await apiService.resolveReport(reportId);
-        toast({
-          title: "Report Resolved",
-          description: "The report has been resolved successfully.",
-        });
+        toast({ title: "Report Resolved", description: "The report has been resolved successfully." });
+      } else if (actionType === 'remove') {
+        // call the generic moderation action endpoint for REMOVE_POSTING
+        // include listingId explicitly to avoid ambiguity between UUID/string/long ids
+        await apiService.performModerationAction({ reportId, action: 'REMOVE_POSTING', notes: adminNotes || '', listingId: selectedReport?.listingId });
+        toast({ title: 'Listing removed successfully.', description: 'The listing associated with this report has been removed.' });
       }
 
       setActionDialogOpen(false);
@@ -106,12 +119,13 @@ export default function AdminReports() {
       setAdminNotes('');
       await loadReports(); // Refresh the list
     } catch (error) {
-      console.error('Error processing report:', error);
-      toast({
-        title: "Error",
-        description: "Failed to process report. Please try again.",
-        variant: "destructive",
-      });
+        console.error('Error processing report:', error);
+        const status = error?.status || error?.response?.status;
+        let msg = 'Failed to process report. Please try again.';
+        if (status === 400) msg = 'Invalid request. Please check the listing ID.';
+        else if (status === 403) msg = 'Permission denied. Admin access required.';
+        else if (status === 500 || !status) msg = 'Server error while performing moderation action.';
+        toast({ title: 'Error', description: msg, variant: 'destructive' });
     } finally {
       setProcessingReportId(null);
       setActionDialogOpen(false);
@@ -119,16 +133,18 @@ export default function AdminReports() {
   };
 
   const getStatusBadge = (status: string) => {
+    // custom colored status tags for clearer visual indicators
+    const base = 'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium';
     switch (status) {
       case 'OPEN':
       case 'PENDING':
-        return <Badge variant="destructive">Open</Badge>;
+        return <span className={`${base} bg-red-100 text-red-800`}>Open</span>;
       case 'UNDER_REVIEW':
-        return <Badge variant="secondary">Under Review</Badge>;
+        return <span className={`${base} bg-yellow-100 text-yellow-800`}>Under Review</span>;
       case 'RESOLVED':
-        return <Badge variant="default">Resolved</Badge>;
+        return <span className={`${base} bg-green-100 text-green-800`}>Resolved</span>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <span className={`${base} bg-gray-100 text-gray-800`}>{status}</span>;
     }
   };
 
@@ -140,15 +156,20 @@ export default function AdminReports() {
       'OTHER': 'bg-gray-100 text-gray-800'
     };
     
+    const label = reason ? String(reason).replace(/_/g, ' ') : 'UNKNOWN';
+    const cls = reason ? (colors[reason as keyof typeof colors] || 'bg-gray-100 text-gray-800') : 'bg-gray-100 text-gray-800';
     return (
-      <Badge className={colors[reason as keyof typeof colors] || 'bg-gray-100 text-gray-800'}>
-        {reason.replace('_', ' ')}
+      <Badge className={cls}>
+        {label}
       </Badge>
     );
   };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+    if (!dateString) return 'Unknown date';
+    const d = new Date(dateString);
+    if (isNaN(d.getTime())) return 'Invalid date';
+    return d.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -268,7 +289,7 @@ export default function AdminReports() {
               ) : (
                 <div className="space-y-4">
                   {reports.map((report) => (
-                    <Card key={report.id} className="border-l-4 border-l-red-500">
+                    <Card key={report.id} className="border-l-4 border-l-red-500 transition-opacity duration-200 ease-in-out">
                       <CardContent className="p-4">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
@@ -285,19 +306,48 @@ export default function AdminReports() {
                               {report.notes && (
                                 <p className="text-sm">{report.notes}</p>
                               )}
-                              {report.evidenceUrl && (
-                                <a 
-                                  href={report.evidenceUrl} 
-                                  target="_blank" 
+                              {report.listingId ? (
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      // validate the listing exists before opening
+                                      await apiService.getListingById(String(report.listingId));
+                                      const url = `${window.location.origin}/listing/${report.listingId}`;
+                                      // open in new tab
+                                      window.open(url, '_blank', 'noopener');
+                                      // optional audit log (console for now)
+                                      console.info(`Admin viewed evidence for report ${report.id}, listing ${report.listingId}`);
+                                    } catch (err: any) {
+                                      // If the backend returned a 404 or the fetch failed, inform the admin
+                                      const status = err?.status || err?.response?.status;
+                                      if (status === 404) {
+                                        toast({ title: 'This listing is no longer available.', open: true });
+                                      } else {
+                                        console.error('Failed to open listing for evidence', err);
+                                        toast({ title: 'Unable to open listing', description: 'Please try again later.', open: true });
+                                      }
+                                    }
+                                  }}
+                                  className="text-sm text-blue-600 hover:underline inline-block evidence-link"
+                                  style={{ cursor: 'pointer', zIndex: 30, position: 'relative', background: 'transparent', border: 'none', padding: 0 }}
+                                >
+                                  View Evidence
+                                </button>
+                              ) : report.evidenceUrl ? (
+                                <a
+                                  href={report.evidenceUrl}
+                                  target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-sm text-blue-600 hover:underline"
+                                  className="text-sm text-blue-600 hover:underline inline-block evidence-link"
+                                  style={{ cursor: 'pointer', zIndex: 30, position: 'relative' }}
                                 >
                                   View Evidence
                                 </a>
-                              )}
+                              ) : null}
                             </div>
                           </div>
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 flex-wrap items-center" style={{ minWidth: 180 }}>
                             {(report.status === 'OPEN' || report.status === 'PENDING') && (
                               <>
                                 <Button
@@ -323,6 +373,18 @@ export default function AdminReports() {
                                   disabled={processingReportId === report.id}
                                 >
                                   {processingReportId === report.id ? 'Processing...' : 'Resolve'}
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  onClick={() => {
+                                    setSelectedReport(report);
+                                    setActionType('remove');
+                                    setActionDialogOpen(true);
+                                  }}
+                                  disabled={processingReportId === report.id}
+                                >
+                                  {processingReportId === report.id ? 'Processing...' : 'Remove Posting'}
                                 </Button>
                               </>
                             )}
@@ -378,17 +440,18 @@ export default function AdminReports() {
       {/* Action Dialog */}
       <Dialog open={actionDialogOpen} onOpenChange={setActionDialogOpen}>
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {actionType === 'dismiss' ? 'Dismiss Report' : 'Resolve Report'}
-            </DialogTitle>
-            <DialogDescription>
-              {actionType === 'dismiss' 
-                ? 'Are you sure you want to dismiss this report? This action cannot be undone.'
-                : 'Are you sure you want to resolve this report? This will mark it as completed.'
-              }
-            </DialogDescription>
-          </DialogHeader>
+            <DialogHeader>
+              <DialogTitle>
+                {actionType === 'dismiss' ? 'Dismiss Report' : actionType === 'resolve' ? 'Resolve Report' : 'Remove Posting'}
+              </DialogTitle>
+              <DialogDescription>
+                {actionType === 'dismiss' 
+                  ? 'Are you sure you want to dismiss this report? This action cannot be undone.'
+                  : actionType === 'resolve' ? 'Are you sure you want to resolve this report? This will mark it as completed.'
+                  : 'Are you sure you want to remove the associated listing? This will mark the listing as deleted.'
+                }
+              </DialogDescription>
+            </DialogHeader>
           
           <div className="space-y-4">
             <div className="space-y-2">
@@ -410,10 +473,11 @@ export default function AdminReports() {
                 Cancel
               </Button>
               <Button
-                variant={actionType === 'dismiss' ? 'outline' : 'default'}
+                variant={actionType === 'dismiss' ? 'outline' : actionType === 'remove' ? 'destructive' : 'default'}
                 onClick={handleReportAction}
+                disabled={processingReportId === selectedReport?.id}
               >
-                {actionType === 'dismiss' ? 'Dismiss' : 'Resolve'}
+                {processingReportId === selectedReport?.id ? 'Processing...' : (actionType === 'dismiss' ? 'Dismiss' : actionType === 'resolve' ? 'Resolve' : 'Remove Posting')}
               </Button>
             </div>
           </div>
@@ -479,6 +543,19 @@ export default function AdminReports() {
                     toast({ title: 'Validation', description: 'Reason is required' });
                     return;
                   }
+                  // Validate evidence URL if present
+                  if (submitEvidenceUrl && submitEvidenceUrl.trim()) {
+                    try {
+                      const parsed = new URL(submitEvidenceUrl.trim());
+                      if (!['http:', 'https:'].includes(parsed.protocol)) {
+                        toast({ title: 'Validation', description: 'Evidence URL must use http or https' });
+                        return;
+                      }
+                    } catch (e) {
+                      toast({ title: 'Validation', description: 'Evidence URL is not a valid URL' });
+                      return;
+                    }
+                  }
 
                   setSubmitting(true);
                   try {
@@ -499,7 +576,8 @@ export default function AdminReports() {
                     await loadReports();
                   } catch (err) {
                     console.error('Submit report failed', err);
-                    toast({ title: 'Error', description: 'Failed to submit report', variant: 'destructive' });
+                    const msg = err?.message || (err?.body?.message) || 'Failed to submit report';
+                    toast({ title: 'Error', description: msg, variant: 'destructive' });
                   } finally {
                     setSubmitting(false);
                   }

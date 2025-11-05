@@ -22,11 +22,38 @@ public class StatsService {
     private MessageRepository messageRepository;
 
     public DashboardStats getDashboardStats() {
-        long totalUsers = userRepository.count();
-        long activeListings = listingRepository.countByStatus(com.campusmarketplace.entity.Listing.ListingStatus.ACTIVE);
-        LocalDateTime startOfDay = LocalDateTime.now().toLocalDate().atStartOfDay();
-        long messagesToday = messageRepository.countByCreatedAtAfter(startOfDay);
-        String systemStatus = "Healthy"; // placeholder; extend with real checks if desired
+        String systemStatus = "Healthy";
+        long totalUsers = 0;
+        long activeListings = 0;
+        long messagesToday = 0;
+
+        try {
+            totalUsers = userRepository.count();
+        } catch (Exception e) {
+            // If user count cannot be retrieved, consider the system offline
+            systemStatus = "Offline";
+            return new DashboardStats(0, 0, 0, systemStatus);
+        }
+
+        try {
+            activeListings = listingRepository.countByStatus(com.campusmarketplace.entity.Listing.ListingStatus.ACTIVE);
+        } catch (Exception e) {
+            // Non-fatal: mark degraded but continue
+            systemStatus = "Degraded";
+        }
+
+        try {
+            LocalDateTime startOfDay = LocalDateTime.now().toLocalDate().atStartOfDay();
+            messagesToday = messageRepository.countByCreatedAtAfter(startOfDay);
+        } catch (Exception e) {
+            // Non-fatal: mark degraded
+            systemStatus = "Degraded";
+        }
+
         return new DashboardStats(totalUsers, activeListings, messagesToday, systemStatus);
+    }
+
+    public long getTotalUsers() {
+        return userRepository.count();
     }
 }

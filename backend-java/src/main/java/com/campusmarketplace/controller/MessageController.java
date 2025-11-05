@@ -29,6 +29,8 @@ public class MessageController {
 
     @Autowired
     private ListingRepository listingRepository;
+    @Autowired
+    private com.campusmarketplace.service.StatsPublisher statsPublisher;
 
     @PostMapping
     public ResponseEntity<MessageDto> sendMessage(@RequestBody Map<String, String> request) {
@@ -67,6 +69,8 @@ public class MessageController {
             }
 
             Message savedMessage = messageRepository.save(message);
+            // publish a stats update for "messages today"
+            try { statsPublisher.publishCurrentStatsSilently(); } catch (Exception ignored) {}
             return ResponseEntity.ok(convertToDto(savedMessage));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();

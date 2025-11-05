@@ -6,6 +6,8 @@ import com.campusmarketplace.entity.Report;
 import com.campusmarketplace.service.ModerationService;
 import com.campusmarketplace.service.ReportService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -26,6 +28,8 @@ public class ModerationController {
         this.moderationService = moderationService;
         this.reportService = reportService;
     }
+
+    private static final Logger logger = LoggerFactory.getLogger(ModerationController.class);
 
     /**
      * 🔹 GET /api/admin/moderation/actions
@@ -60,18 +64,29 @@ public class ModerationController {
             @RequestBody ModerationRequestDto request,
             Authentication authentication) {
 
+        // Basic request validation
+        if (request == null || request.getAction() == null || request.getAction().trim().isEmpty() || request.getReportId() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Invalid moderation request: reportId and action are required");
+        }
+
         try {
-            // Extract admin ID from the authentication principal
-            Long resolvedAdminId = Long.parseLong(authentication.getName());
+            // Extract admin ID from the authentication principal (keep as String to support UUIDs)
+            String resolvedAdminId = authentication != null ? authentication.getName() : null;
             ModerationAction action = moderationService.performModerationAction(request, resolvedAdminId);
             return ResponseEntity.ok(action);
-        } catch (IllegalArgumentException e) {
-            // if invalid report ID or action type
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        } catch (jakarta.persistence.EntityNotFoundException enfe) {
+            logger.warn("Moderation action failed - not found: {}", enfe.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(enfe.getMessage());
+        } catch (IllegalArgumentException iae) {
+            logger.warn("Moderation action invalid input: {}", iae.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(iae.getMessage());
+        } catch (org.springframework.security.access.AccessDeniedException ade) {
+            logger.warn("Moderation action denied: {}", ade.getMessage());
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Permission denied");
         } catch (Exception e) {
-            // for any unexpected backend error
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                                 .body("An error occurred while performing moderation action.");
+            // Log full stack trace for debugging but return a user-friendly message
+            logger.error("Unexpected error performing moderation action", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Server error while performing moderation action.");
         }
     }
 }

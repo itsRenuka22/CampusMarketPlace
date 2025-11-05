@@ -12,6 +12,14 @@ const ModerationActions: React.FC<ModerationActionsProps> = ({ onAction }) => {
       alert("Please provide notes before performing an action.");
       return;
     }
+
+    // For destructive actions ask for confirmation
+    const destructive = action === 'SUSPEND' || action === 'REMOVE_POSTING';
+    if (destructive) {
+      const ok = window.confirm(`Are you sure you want to perform '${action}'? This action may be irreversible.`);
+      if (!ok) return;
+    }
+
     onAction(action, notes);
     setNotes("");
   };
@@ -29,6 +37,7 @@ const ModerationActions: React.FC<ModerationActionsProps> = ({ onAction }) => {
       <button onClick={() => handleAction("SUSPEND")}>Suspend</button>
       <button onClick={() => handleAction("ESCALATE")}>Escalate</button>
       <button onClick={() => handleAction("CLOSE")}>Close</button>
+      <button onClick={() => handleAction("REMOVE_POSTING")} style={{ color: 'white', background: 'red' }}>Remove Posting</button>
     </div>
   );
 };

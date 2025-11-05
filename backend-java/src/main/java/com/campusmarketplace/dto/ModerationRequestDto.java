@@ -2,6 +2,7 @@ package com.campusmarketplace.dto;
 
 public class ModerationRequestDto {
     private Long reportId;
+    private String listingId;
     private String action; // e.g., "DISMISS", "WARN", "RESOLVE"
     private String notes;
 
@@ -12,6 +13,14 @@ public class ModerationRequestDto {
 
     public void setReportId(Long reportId) {
         this.reportId = reportId;
+    }
+
+    public String getListingId() {
+        return listingId;
+    }
+
+    public void setListingId(String listingId) {
+        this.listingId = listingId;
     }
 
     public String getAction() {

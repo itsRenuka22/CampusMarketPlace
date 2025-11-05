@@ -60,7 +60,7 @@ public class ListingController {
             }
             
             System.out.println("Creating listing with seller ID: " + sellerId);
-            ListingDto createdListing = listingService.createListing(listingDto, sellerId);
+                ListingDto createdListing = listingService.createListingNotify(listingDto, sellerId);
             return ResponseEntity.ok(createdListing);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
@@ -106,7 +106,7 @@ public class ListingController {
             listingDto.setLocation(location);
             listingDto.setImageUrls(imageUrls);
 
-            ListingDto createdListing = listingService.createListing(listingDto, sellerId);
+                    ListingDto createdListing = listingService.createListingNotify(listingDto, sellerId);
             return ResponseEntity.ok(createdListing);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body("Error creating listing: " + e.getMessage());

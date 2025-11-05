@@ -2,6 +2,9 @@ package com.campusmarketplace.controller;
 
 import com.campusmarketplace.entity.Report;
 import com.campusmarketplace.service.ReportService;
+import com.campusmarketplace.service.ListingService;
+import org.springframework.security.core.Authentication;
+import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +18,9 @@ public class AdminReportController {
 
     @Autowired
     private ReportService reportService;
+
+    @Autowired
+    private ListingService listingService;
 
     @GetMapping
     public ResponseEntity<List<Report>> getReports(
@@ -113,6 +119,35 @@ public class AdminReportController {
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.internalServerError().body("Failed to submit report. Please try again.");
+        }
+    }
+
+    /**
+     * Admin-only delete of a listing. Marks listing as DELETED and returns 200.
+     */
+    @DeleteMapping("/listings/{id}")
+    public ResponseEntity<String> adminDeleteListing(@PathVariable String id, Authentication authentication) {
+        try {
+            if (authentication == null) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Permission denied: authentication required");
+            }
+
+            boolean isAdmin = authentication.getAuthorities().stream()
+                    .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+
+            if (!isAdmin) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Permission denied: you must be an admin to perform this action");
+            }
+
+            // Keep admin id as String (supports UUIDs)
+            String adminId = authentication.getName();
+            listingService.deleteListingAsAdmin(id, adminId);
+            return ResponseEntity.ok("Listing deleted by admin");
+        } catch (IllegalArgumentException iae) {
+            return ResponseEntity.badRequest().body(iae.getMessage());
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to delete listing. Please try again.");
         }
     }
 }

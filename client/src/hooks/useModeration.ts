@@ -21,5 +21,15 @@ export const useModeration = () => {
     setReports((prev) => prev.filter((report) => report.id !== reportId));
   };
 
-  return { reports, loading, handleAction };
+  const refresh = async () => {
+    setLoading(true);
+    try {
+      const data = await fetchReports();
+      setReports(data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { reports, loading, handleAction, refresh };
 };

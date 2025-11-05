@@ -5,7 +5,7 @@ import { webSocketService } from '@/services/websocket';
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
-  signup: (email: string, password: string, fullName: string, studentId?: string) => Promise<boolean>;
+  signup: (email: string, password: string, fullName: string) => Promise<boolean>;
   logout: () => void;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -121,7 +121,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const isAuthenticated = !!user;
-  const isAdmin = user?.email === 'admin@sjsu.edu' || user?.username === 'admin';
+  // Determine admin by explicit role when available, fallback to legacy checks
+  const isAdmin = (user?.role && user.role.toUpperCase() === 'ADMIN') || user?.email === 'admin@sjsu.edu' || user?.username === 'admin';
 
   // While we load the stored user from localStorage, avoid rendering the app
   // children to prevent a UI "jump" when user changes from null -> object.

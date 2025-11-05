@@ -1,10 +1,15 @@
+com/campusmarketplace/entity/SettingAudit.class
 com/campusmarketplace/controller/ModerationController.class
+com/campusmarketplace/controller/AdminUserController.class
 com/campusmarketplace/config/SecurityConfig.class
 com/campusmarketplace/entity/Setting.class
 com/campusmarketplace/controller/SettingsController.class
+com/campusmarketplace/dto/DashboardStats.class
 com/campusmarketplace/controller/ListingController.class
+com/campusmarketplace/config/TokenAuthenticationFilter.class
 com/campusmarketplace/service/ListingService.class
 com/campusmarketplace/controller/ReportServiceDeprecatedInternal.class
+com/campusmarketplace/controller/ReportController.class
 com/campusmarketplace/repository/SettingRepository.class
 com/campusmarketplace/controller/MessageController.class
 com/campusmarketplace/entity/Listing$ListingStatus.class
@@ -19,6 +24,9 @@ com/campusmarketplace/service/ModerationService.class
 com/campusmarketplace/service/FileStorageService.class
 com/campusmarketplace/repository/ModerationActionRepository.class
 com/campusmarketplace/repository/MessageRepository.class
+com/campusmarketplace/repository/SettingAuditRepository.class
+com/campusmarketplace/controller/StatsController.class
+com/campusmarketplace/controller/AdminUserController$SuspendRequest.class
 com/campusmarketplace/dto/ListingDto.class
 com/campusmarketplace/controller/ExceptionLoggingControllerAdvice.class
 com/campusmarketplace/controller/UserController.class
@@ -30,8 +38,10 @@ com/campusmarketplace/dto/ModerationActionDto.class
 com/campusmarketplace/controller/WebSocketController.class
 com/campusmarketplace/repository/UserRepository.class
 com/campusmarketplace/service/ReportService.class
+com/campusmarketplace/exception/AccountSuspendedException.class
 com/campusmarketplace/service/UserService.class
 com/campusmarketplace/entity/ListingImage.class
+com/campusmarketplace/service/StatsService.class
 com/campusmarketplace/entity/Message.class
 com/campusmarketplace/dto/MessageDto.class
 com/campusmarketplace/dto/LoginRequest.class

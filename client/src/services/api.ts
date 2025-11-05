@@ -9,6 +9,9 @@ export interface User {
   bio?: string;
   profileImageUrl?: string;
   isVerified?: boolean;
+  suspended?: boolean;
+  deleted?: boolean;
+  role?: string;
   createdAt: string;
 }
 
@@ -95,20 +98,58 @@ class ApiService {
       const response = await fetch(url, config);
 
       if (!response.ok) {
-        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+        // Try to parse error body for richer message
+        const contentType = response.headers.get('content-type') || '';
+        let errorBody: any = null;
+        try {
+          if (contentType.includes('application/json')) {
+            errorBody = await response.json();
+          } else {
+            errorBody = await response.text();
+          }
+        } catch (e) {
+          // ignore parse errors
+        }
+
+        const message = errorBody && typeof errorBody === 'object' && errorBody.message
+          ? errorBody.message
+          : (typeof errorBody === 'string' ? errorBody : `${response.status} ${response.statusText}`);
+
+        const err = new Error(`API request failed: ${message}`);
+        // @ts-ignore attach status for callers
+        err.status = response.status;
+        throw err;
       }
 
       // Handle empty responses (like DELETE requests)
       const contentType = response.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
+      if (!contentType) {
         return {} as T;
       }
 
-      const data = await response.json();
-      return data;
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        return data as T;
+      }
+
+      // If server returned plain text (like success messages), return that as well
+      const text = await response.text();
+      // @ts-ignore allow returning string into T when expected
+      return text as unknown as T;
     } catch (error) {
       console.warn(`API request failed for ${endpoint}:`, error);
       throw error;
+    }
+  }
+
+  // Helper to get parsed current user from localStorage
+  private getCurrentUser(): Partial<User> | null {
+    try {
+      const u = localStorage.getItem('currentUser');
+      if (!u) return null;
+      return JSON.parse(u) as Partial<User>;
+    } catch (e) {
+      return null;
     }
   }
 
@@ -185,6 +226,35 @@ class ApiService {
   // Admin: fetch all users
   async getAllUsers(): Promise<User[]> {
     return this.request<User[]>(`/users`);
+  }
+
+  // Admin-specific user management endpoints
+  async getAllUsersForAdmin(): Promise<User[]> {
+    return this.request<User[]>(`/admin/users`);
+  }
+
+  async getRecentUsers(limit: number = 5): Promise<User[]> {
+    return this.request<User[]>(`/admin/users/recent?limit=${limit}`);
+  }
+
+  async suspendUser(userId: string, suspended: boolean): Promise<string> {
+    return this.request<string>(`/admin/users/${userId}/suspend`, {
+      method: 'PUT',
+      body: JSON.stringify({ suspended }),
+    });
+  }
+
+  async updateUserStatus(userId: string, suspended: boolean): Promise<string> {
+    return this.request<string>(`/admin/users/${userId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ suspended }),
+    });
+  }
+
+  async deleteUserAsAdmin(userId: string): Promise<void> {
+    return this.request<void>(`/admin/users/${userId}`, {
+      method: 'DELETE',
+    });
   }
 
   // Listing API
@@ -279,6 +349,10 @@ class ApiService {
 
   async getFeaturedListings(): Promise<Listing[]> {
     return await this.request<Listing[]>('/listings/featured');
+  }
+
+  async getRecentListings(limit: number = 5): Promise<Listing[]> {
+    return this.request<Listing[]>(`/admin/listings/recent?limit=${limit}`);
   }
 
   async updateListing(id: string, listingData: Partial<Listing>): Promise<Listing> {
@@ -391,20 +465,21 @@ class ApiService {
 
   // Report API
   async submitReport(listingId: string, reportData: Partial<Report>): Promise<void> {
-    if (!listingId || !reportData.reason) {
-      throw new Error('Invalid report data: listingId and reason are required');
+    // Validate basic fields
+    if (!listingId) {
+      throw new Error('Invalid report data: listingId is required');
     }
 
-    const currentUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
-    const userId = currentUser.id;
+    const currentUser = this.getCurrentUser ? this.getCurrentUser() : null;
+    const userId = currentUser?.id || reportData.userId || null;
 
     if (!userId) {
       throw new Error('User not authenticated. Please log in to submit a report.');
     }
 
-    // Validate report data
+    // Validate report reason
     const validReasons = ['SPAM', 'FRAUD', 'INAPPROPRIATE_CONTENT', 'OTHER'];
-    if (!validReasons.includes(reportData.reason)) {
+    if (!reportData.reason || !validReasons.includes(reportData.reason as any)) {
       throw new Error('Invalid report reason');
     }
 
@@ -417,19 +492,30 @@ class ApiService {
       }
     }
 
-    // Include userId in the payload
+    // Build payload and include userId
     const payload = {
       ...reportData,
       userId,
     };
 
-    console.log('Submitting report with payload:', payload); // Log the payload
+    console.debug('Submitting report with payload:', payload);
 
-    const url = `/admin/reports/${listingId}`; // Ensure the correct endpoint is used
-    await this.request<void>(url, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
+    const url = `/reports/${encodeURIComponent(listingId)}`;
+
+    try {
+      // Some endpoints return plain text messages; request will return string in that case
+      const resp = await this.request<string>(url, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      console.debug('Report submission response:', resp);
+      return;
+    } catch (err: any) {
+      if (err && err.status === 403) {
+        throw new Error('Forbidden: you do not have permission to submit this report.');
+      }
+      throw new Error(err?.message || 'Failed to submit report');
+    }
   }
 
   // Moderation / Audit APIs
@@ -437,7 +523,7 @@ class ApiService {
     return this.request<ModerationAction[]>('/admin/moderation/actions');
   }
 
-  async performModerationAction(request: { reportId: number; action: string; notes?: string }): Promise<ModerationAction> {
+  async performModerationAction(request: { reportId: number; action: string; notes?: string; listingId?: string }): Promise<ModerationAction> {
     return this.request<ModerationAction>('/admin/moderation/action', {
       method: 'POST',
       body: JSON.stringify(request),
@@ -501,14 +587,23 @@ class ApiService {
   }
 
   async batchUpdateSettings(items: { key: string; value: any }[]): Promise<void> {
+    // sanitize items: remove entries with no key or undefined values to ensure valid JSON
+    const clean = (items || [])
+      .filter(i => i && i.key && i.key.length > 0 && i.value !== undefined)
+      .map(i => ({ key: i.key, value: i.value }));
+
     return this.request<void>('/admin/settings/batch', {
       method: 'PATCH',
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items: clean }),
     });
   }
 
   async getDashboardStats(): Promise<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }> {
-    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/stats');
+    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/dashboard/stats');
+  }
+
+  async getUserCount(): Promise<{ totalUsers: number }> {
+    return this.request<{ totalUsers: number }>(`/admin/stats/users/count`);
   }
 
   async getSettingAudit(key: string): Promise<any[]> {

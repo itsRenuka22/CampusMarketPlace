@@ -21,6 +21,7 @@ export default function AdminSettings() {
   const [maintenanceMessage, setMaintenanceMessage] = useState('');
   const [allowedDomains, setAllowedDomains] = useState('sjsu.edu,email.sjsu.edu');
   const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<{ siteTitle?: string; allowedDomains?: string }>({});
 
   // Don't redirect until auth context finishes loading; otherwise users may be
   // bounced unintentionally on initial app load.
@@ -52,24 +53,116 @@ export default function AdminSettings() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let mounted = true;
+    const safeLoad = async () => {
+      if (!isLoading && isAdmin) {
+        try {
+          await load();
+        } catch (e) {
+          console.error('Settings load failed', e);
+        }
+      }
+    };
+
+    safeLoad();
+    return () => { mounted = false; };
+  }, [isAdmin, isLoading]);
+
+  const isValidDomain = (d: string) => {
+    // basic domain validation: allow subdomains like email.sjsu.edu and multi-part tlds
+    const re = /^[a-z0-9]+([.-][a-z0-9]+)*(\.[a-z]{2,})+$/i;
+    return re.test(d);
+  };
+
+  const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
   const handleSave = async () => {
-    setSaving(true);
-    try {
-      // Update a few keys
-      await apiService.updateSetting('site.title', siteTitle);
-      await apiService.updateSetting('site.maintenance', { enabled: maintenanceEnabled, message: maintenanceMessage });
-      const domains = allowedDomains.split(',').map(s => s.trim()).filter(Boolean);
-      await apiService.updateSetting('auth.allowedDomains', domains);
+    setErrors({});
 
-      toast({ title: 'Saved', description: 'Settings saved successfully.' });
-      await load();
-    } catch (err) {
-      console.error('Save failed', err);
-      toast({ title: 'Error', description: 'Failed to save settings', variant: 'destructive' });
-    } finally {
-      setSaving(false);
+    // Client-side validation
+    const newErrors: { siteTitle?: string; allowedDomains?: string } = {};
+    if (!siteTitle || !siteTitle.trim()) {
+      newErrors.siteTitle = 'Site title cannot be empty';
+    }
+
+    const domains = allowedDomains.split(',').map(s => s.trim()).filter(Boolean);
+    if (domains.length === 0) {
+      newErrors.allowedDomains = 'At least one allowed domain is required';
+    } else {
+      const invalid = domains.filter(d => !isValidDomain(d));
+      if (invalid.length > 0) {
+        newErrors.allowedDomains = `Invalid domain(s): ${invalid.join(', ')}`;
+      }
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
+      // show friendly toast and stop
+      toast({ title: 'Validation error', description: Object.values(newErrors).join('. '), variant: 'destructive' });
+      return;
+    }
+
+    setSaving(true);
+
+    // Use batch update to avoid partial saves
+    const items = [
+      { key: 'site.title', value: siteTitle },
+      { key: 'site.maintenance', value: { enabled: maintenanceEnabled, message: maintenanceMessage } },
+      { key: 'auth.allowedDomains', value: domains },
+    ];
+
+    const maxAttempts = 2;
+    let attempt = 0;
+    let lastErr: any = null;
+
+    while (attempt < maxAttempts) {
+      attempt += 1;
+      try {
+  await apiService.batchUpdateSettings(items);
+  toast({ title: 'Settings saved', description: 'Settings saved successfully.' });
+        await load();
+        lastErr = null;
+        break;
+      } catch (err: any) {
+        lastErr = err;
+        console.error(`Save attempt ${attempt} failed`, err);
+
+        // Determine if we should retry: network errors (no status) or 5xx
+        const status = err?.status;
+        const isNetwork = !status;
+        const isServerError = status >= 500;
+
+        if (attempt < maxAttempts && (isNetwork || isServerError)) {
+          // small backoff before retrying
+          await sleep(500 * attempt);
+          continue;
+        }
+
+        // final failure: map to the requested user-friendly messages
+        let message = 'Server error. Please try again later.';
+        if (status === 400) {
+          message = 'Invalid input. Please review your entries.';
+        } else if (status === 403) {
+          message = 'Permission denied.';
+        } else if (!status) {
+          // network/fetch failure — treat as server error per requirements
+          message = 'Server error. Please try again later.';
+        }
+
+        // Log full error details for debugging (do not expose stack to users)
+        console.error('Settings save failed (final):', err);
+
+        // Show the user-friendly message
+        toast({ title: 'Error', description: message, variant: 'destructive' });
+      }
+    }
+
+    setSaving(false);
+    if (lastErr) {
+      // Keep the form state so the admin doesn't lose their changes
+      setErrors((e) => ({ ...e }));
+      return;
     }
   };
 
@@ -99,6 +192,7 @@ export default function AdminSettings() {
                 <div>
                   <Label htmlFor="siteTitle">Site Title</Label>
                   <Input id="siteTitle" value={siteTitle} onChange={(e) => setSiteTitle(e.target.value)} />
+                  {errors.siteTitle && <p className="text-sm text-destructive mt-1">{errors.siteTitle}</p>}
                 </div>
 
                 <div>
@@ -126,6 +220,7 @@ export default function AdminSettings() {
                 <div>
                   <Label htmlFor="allowedDomains">Allowed Email Domains (comma separated)</Label>
                   <Input id="allowedDomains" value={allowedDomains} onChange={(e) => setAllowedDomains(e.target.value)} />
+                  {errors.allowedDomains && <p className="text-sm text-destructive mt-1">{errors.allowedDomains}</p>}
                 </div>
               </div>
             </CardContent>

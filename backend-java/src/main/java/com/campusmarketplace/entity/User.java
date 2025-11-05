@@ -51,6 +51,12 @@ public class User implements UserDetails {
     @Column(name = "is_verified")
     private Boolean isVerified = false;
     
+    @Column(name = "suspended")
+    private Boolean suspended = false;
+    
+    @Column(name = "deleted")
+    private Boolean deleted = false;
+    
     @Column(name = "created_at")
     private LocalDateTime createdAt;
     
@@ -101,7 +107,8 @@ public class User implements UserDetails {
     
     @Override
     public boolean isAccountNonLocked() {
-        return true;
+        // Treat suspended accounts as locked
+        return !(Boolean.TRUE.equals(this.suspended));
     }
     
     @Override
@@ -141,6 +148,12 @@ public class User implements UserDetails {
     
     public Boolean getIsVerified() { return isVerified; }
     public void setIsVerified(Boolean isVerified) { this.isVerified = isVerified; }
+    
+    public Boolean getSuspended() { return suspended; }
+    public void setSuspended(Boolean suspended) { this.suspended = suspended; }
+
+    public Boolean getDeleted() { return deleted; }
+    public void setDeleted(Boolean deleted) { this.deleted = deleted; }
     
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

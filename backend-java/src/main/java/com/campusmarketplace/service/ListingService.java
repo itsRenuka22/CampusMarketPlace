@@ -29,6 +29,8 @@ public class ListingService {
     
     @Autowired
     private ListingImageRepository listingImageRepository;
+    @Autowired
+    private com.campusmarketplace.service.StatsPublisher statsPublisher;
     
     public ListingDto createListing(ListingDto listingDto, String sellerId) {
         User seller = userRepository.findById(sellerId)
@@ -61,6 +63,13 @@ public class ListingService {
         }
         
         return convertToDto(savedListing);
+    }
+
+    public ListingDto createListingNotify(ListingDto listingDto, String sellerId) {
+        ListingDto dto = createListing(listingDto, sellerId);
+        // notify stats publisher
+        try { statsPublisher.publishCurrentStatsSilently(); } catch (Exception ignored) {}
+        return dto;
     }
     
     public Optional<ListingDto> getListingById(String id) {
@@ -99,6 +108,17 @@ public class ListingService {
                 .map(this::convertToDto)
                 .toList();
     }
+
+    /**
+     * Return the most recent listings up to the specified limit (latest first).
+     */
+    public List<ListingDto> getRecentListings(int limit) {
+        List<Listing> listings = listingRepository.findTop5ByOrderByCreatedAtDesc();
+        return listings.stream()
+                .limit(limit > 0 ? limit : 5)
+                .map(this::convertToDto)
+                .toList();
+    }
     
     public ListingDto updateListing(String id, ListingDto listingDto, String userId) {
         Listing listing = listingRepository.findById(id)
@@ -129,6 +149,20 @@ public class ListingService {
         
         listing.setStatus(Listing.ListingStatus.DELETED);
         listingRepository.save(listing);
+    }
+
+    /**
+     * Delete a listing as an admin. This bypasses the owner check and marks the listing as DELETED.
+     * @param id listing id
+     * @param adminId admin performing the deletion (for auditing / logs if needed)
+     */
+    public void deleteListingAsAdmin(String id, String adminId) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Listing not found"));
+
+        listing.setStatus(Listing.ListingStatus.DELETED);
+        listingRepository.save(listing);
+        // Optionally: record adminId somewhere or emit an event; moderation service will create an audit entry
     }
     
     public ListingDto markAsSold(String id, String userId) {
@@ -163,6 +197,9 @@ public class ListingService {
             sellerDto.setId(listing.getSeller().getId());
             sellerDto.setUsername(listing.getSeller().getUsername());
             sellerDto.setFullName(listing.getSeller().getFullName());
+            // include email and createdAt so client can display "Member since"
+            sellerDto.setEmail(listing.getSeller().getEmail());
+            sellerDto.setCreatedAt(listing.getSeller().getCreatedAt());
             sellerDto.setProfileImageUrl(listing.getSeller().getProfileImageUrl());
             sellerDto.setIsVerified(listing.getSeller().getIsVerified());
             dto.setSeller(sellerDto);

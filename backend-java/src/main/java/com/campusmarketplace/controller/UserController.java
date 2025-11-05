@@ -36,6 +36,9 @@ public class UserController {
             } else {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid credentials");
             }
+        } catch (com.campusmarketplace.exception.AccountSuspendedException ase) {
+            // Return 403 Forbidden for suspended accounts with a clear message
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ase.getMessage());
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
         }

@@ -5,7 +5,7 @@ import java.time.LocalDateTime;
 public class ModerationActionDto {
     private Long id;
     private Long reportId;
-    private Long adminId;
+    private String adminId;
     private String action;
     private String notes;
     private LocalDateTime createdAt;
@@ -13,7 +13,7 @@ public class ModerationActionDto {
     // Constructors
     public ModerationActionDto() {}
 
-    public ModerationActionDto(Long id, Long reportId, Long adminId, String action, String notes, LocalDateTime createdAt) {
+    public ModerationActionDto(Long id, Long reportId, String adminId, String action, String notes, LocalDateTime createdAt) {
         this.id = id;
         this.reportId = reportId;
         this.adminId = adminId;
@@ -29,8 +29,8 @@ public class ModerationActionDto {
     public Long getReportId() { return reportId; }
     public void setReportId(Long reportId) { this.reportId = reportId; }
 
-    public Long getAdminId() { return adminId; }
-    public void setAdminId(Long adminId) { this.adminId = adminId; }
+    public String getAdminId() { return adminId; }
+    public void setAdminId(String adminId) { this.adminId = adminId; }
 
     public String getAction() { return action; }
     public void setAction(String action) { this.action = action; }

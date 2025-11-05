@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     bio TEXT,
     profile_image_url VARCHAR(500),
     is_verified BOOLEAN DEFAULT FALSE,
+    suspended BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS reports (
 
 -- Insert Dummy Users
 INSERT INTO users (id, username, email, password, full_name, student_id, bio, profile_image_url, is_verified) VALUES
+('admin-000', 'admin', 'admin@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Campus Admin', NULL, 'Site administrator account (seeded for dev)', '/avatars/admin.jpg', true),
 ('user-001', 'sarah_j', 'sarah.johnson@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Sarah Johnson', 'SJSU001', 'Computer Science student, love coding and helping others!', '/avatars/sarah.jpg', true),
 ('user-002', 'mike_chen', 'mike.chen@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Mike Chen', 'SJSU002', 'Engineering student, passionate about technology and innovation.', '/avatars/mike.jpg', true),
 ('user-003', 'emily_davis', 'emily.davis@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Emily Davis', 'SJSU003', 'Business student, entrepreneur at heart.', '/avatars/emily.jpg', false),

@@ -36,8 +36,20 @@ export default function AdminListings() {
   };
 
   useEffect(() => {
-    loadListings();
-  }, []);
+    let mounted = true;
+    const safeLoad = async () => {
+      if (!isLoading && isAdmin) {
+        try {
+          await loadListings();
+        } catch (e) {
+          console.error('loadListings error', e);
+        }
+      }
+    };
+
+    safeLoad();
+    return () => { mounted = false; };
+  }, [isAdmin, isLoading]);
 
   return (
     <div className="min-h-screen bg-background">

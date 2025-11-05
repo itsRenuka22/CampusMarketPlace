@@ -1,4 +1,7 @@
 import React from "react";
+import { useQuery } from '@tanstack/react-query';
+import { formatDistanceToNow } from 'date-fns';
+import apiService, { User, Listing } from '@/services/api';
 import Navigation from "@/components/Navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,17 +37,22 @@ export default function Admin() {
     { title: "System Status", value: "Healthy", icon: Settings, color: "text-emerald-600" }
   ];
 
-  const recentUsers = [
-    { id: "1", name: "John Doe", email: "john.doe@sjsu.edu", role: "user", joined: "2 hours ago" },
-    { id: "2", name: "Jane Smith", email: "jane.smith@sjsu.edu", role: "user", joined: "5 hours ago" },
-    { id: "3", name: "Mike Johnson", email: "mike.johnson@sjsu.edu", role: "user", joined: "1 day ago" }
-  ];
+  // Fetch recent users and listings from API
+  const { data: recentUsers, isLoading: loadingUsers } = useQuery<User[]>(
+    {
+      queryKey: ['adminRecentUsers'],
+      queryFn: () => apiService.getRecentUsers(5),
+      refetchInterval: 60_000,
+    }
+  );
 
-  const recentListings = [
-    { id: "1", title: "Calculus Textbook", seller: "John Doe", status: "active", created: "1 hour ago" },
-    { id: "2", title: "MacBook Pro", seller: "Jane Smith", status: "pending", created: "3 hours ago" },
-    { id: "3", title: "Study Desk", seller: "Mike Johnson", status: "sold", created: "1 day ago" }
-  ];
+  const { data: recentListings, isLoading: loadingListings } = useQuery<any[]>(
+    {
+      queryKey: ['adminRecentListings'],
+      queryFn: () => apiService.getRecentListings(5),
+      refetchInterval: 60_000,
+    }
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -86,17 +94,31 @@ export default function Admin() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {recentUsers.map((user) => (
-                    <div key={user.id} className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium">{user.name}</p>
-                        <p className="text-sm text-muted-foreground">{user.email}</p>
-                      </div>
-                      <div className="text-right">
-                        <Badge variant="secondary">{user.role}</Badge>
-                        <p className="text-xs text-muted-foreground mt-1">{user.joined}</p>
-                      </div>
+                  {loadingUsers ? (
+                    // simple skeleton rows
+                    <div className="space-y-3">
+                      {[1,2,3,4,5].map(i => (
+                        <div key={i} className="flex items-center justify-between animate-pulse">
+                          <div className="h-4 w-40 bg-slate-200 rounded" />
+                          <div className="h-4 w-24 bg-slate-200 rounded" />
+                        </div>
+                      ))}
                     </div>
+                  ) : (recentUsers && recentUsers.length > 0 ? (
+                    (recentUsers ?? []).map((user: User) => (
+                      <div key={user.id} className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{user.fullName}</p>
+                          <p className="text-sm text-muted-foreground">{user.email}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge variant="secondary">{user.role || 'USER'}</Badge>
+                          <p className="text-xs text-muted-foreground mt-1">{formatDistanceToNow(new Date(user.createdAt), { addSuffix: true })}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-sm text-muted-foreground">No recent users found</div>
                   ))}
                 </div>
                 <Button variant="outline" className="w-full mt-4" onClick={() => setLocation('/admin/users')}>
@@ -113,22 +135,35 @@ export default function Admin() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {recentListings.map((listing) => (
-                    <div key={listing.id} className="flex items-center justify-between">
-                      <div>
-                        <p className="font-medium">{listing.title}</p>
-                        <p className="text-sm text-muted-foreground">by {listing.seller}</p>
-                      </div>
-                      <div className="text-right">
-                        <Badge 
-                          variant={listing.status === "active" ? "default" : 
-                                  listing.status === "sold" ? "secondary" : "outline"}
-                        >
-                          {listing.status}
-                        </Badge>
-                        <p className="text-xs text-muted-foreground mt-1">{listing.created}</p>
-                      </div>
+                  {loadingListings ? (
+                    <div className="space-y-3">
+                      {[1,2,3,4,5].map(i => (
+                        <div key={i} className="flex items-center justify-between animate-pulse">
+                          <div className="h-4 w-40 bg-slate-200 rounded" />
+                          <div className="h-4 w-24 bg-slate-200 rounded" />
+                        </div>
+                      ))}
                     </div>
+                  ) : (recentListings && recentListings.length > 0 ? (
+                    (recentListings ?? []).map((listing: Listing) => (
+                      <div key={listing.id} className="flex items-center justify-between">
+                        <div>
+                          <p className="font-medium">{listing.title}</p>
+                          <p className="text-sm text-muted-foreground">by {listing.seller?.fullName ?? listing.seller?.username ?? 'Unknown'}</p>
+                        </div>
+                        <div className="text-right">
+                          <Badge 
+                            variant={listing.status?.toLowerCase() === "active" ? "default" : 
+                                    listing.status?.toLowerCase() === "sold" ? "secondary" : "outline"}
+                          >
+                            {listing.status}
+                          </Badge>
+                          <p className="text-xs text-muted-foreground mt-1">{formatDistanceToNow(new Date(listing.createdAt), { addSuffix: true })}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-sm text-muted-foreground">No recent listings found</div>
                   ))}
                 </div>
                 <Button variant="outline" className="w-full mt-4" onClick={() => setLocation('/admin/listings')}>
