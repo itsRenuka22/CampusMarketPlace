@@ -28,6 +28,7 @@ server:
 logging:
   level:
     com.campusmarketplace: ${LOG_LEVEL:INFO}
+    com.campusmarketplace.chatbot: ${CHATBOT_LOG_LEVEL:DEBUG}
     org.springframework.security: ${SECURITY_LOG_LEVEL:WARN}
 
 # OpenAI Configuration
@@ -48,10 +49,12 @@ cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5000}
 
 # Gemini API Configuration
+# To enable AI features, set GEMINI_API_KEY environment variable
+# Get your API key from: https://makersuite.google.com/app/apikey
 gemini:
   api-key: ${GEMINI_API_KEY:}
-  model: ${GEMINI_MODEL:gemini-1.5-flash}
-  max-tokens: ${GEMINI_MAX_TOKENS:500}
+  model: ${GEMINI_MODEL:gemini-2.0-flash}
+  max-tokens: ${GEMINI_MAX_TOKENS:1024}
   temperature: ${GEMINI_TEMPERATURE:0.7}
 
 # Chatbot Configuration

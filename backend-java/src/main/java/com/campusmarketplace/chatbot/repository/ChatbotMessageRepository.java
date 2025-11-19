@@ -53,3 +53,4 @@ public interface ChatbotMessageRepository extends JpaRepository<ChatbotMessage, 
     List<ChatbotMessage> findByConversationIdAndRoleOrderByCreatedAtAsc(@Param("conversationId") UUID conversationId, @Param("role") ChatbotMessage.MessageRole role);
 }
 
+

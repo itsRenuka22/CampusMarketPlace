@@ -12,6 +12,7 @@ public class ChatbotResponse {
     private List<String> suggestions;
     private LocalDateTime timestamp;
     private SearchMetadata searchMetadata;
+    private String conversationState;
     
     // Constructors
     public ChatbotResponse() {}
@@ -44,6 +45,9 @@ public class ChatbotResponse {
     
     public SearchMetadata getSearchMetadata() { return searchMetadata; }
     public void setSearchMetadata(SearchMetadata searchMetadata) { this.searchMetadata = searchMetadata; }
+
+    public String getConversationState() { return conversationState; }
+    public void setConversationState(String conversationState) { this.conversationState = conversationState; }
     
     // Builder pattern
     public static Builder builder() {

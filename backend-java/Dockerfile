@@ -10,6 +10,9 @@ RUN mvn -q -B -DskipTests package
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
+# Install curl for health checks
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
 # Keep only app-local defaults here (no secrets)
 ENV SERVER_PORT=8080 \
     FILE_UPLOAD_DIR=/data/uploads

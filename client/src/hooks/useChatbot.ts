@@ -1,5 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
-import { sendChatMessage, createConversation, clearConversation, trackListingClick, type ChatbotResponse, type ChatbotRequest } from '../lib/chatbot-api';
+import {
+  sendChatMessage,
+  createConversation,
+  clearConversation,
+  trackListingClick,
+  getConversationHistory,
+  type ChatbotResponse,
+  type ChatbotRequest
+} from '../lib/chatbot-api';
 
 export interface ChatMessage {
   id: string;
@@ -15,9 +23,11 @@ export interface UseChatbotReturn {
   messages: ChatMessage[];
   sessionId: string | null;
   isLoading: boolean;
+  isLoadingHistory: boolean;
   sendMessage: (message: string) => Promise<void>;
   clearChat: () => Promise<void>;
   trackClick: (listingId: string) => void;
+  handleSuggestionClick: (suggestion: string) => void;
 }
 
 const SESSION_STORAGE_KEY = 'chatbot_session_id';
@@ -26,6 +36,34 @@ export function useChatbot(): UseChatbotReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+
+  // Load conversation history
+  const loadHistory = useCallback(async (sid: string) => {
+    try {
+      setIsLoadingHistory(true);
+      const history = await getConversationHistory(sid);
+
+      if (history.messages && history.messages.length > 0) {
+        const loadedMessages: ChatMessage[] = history.messages.map(msg => ({
+          id: msg.id,
+          role: msg.role as 'user' | 'assistant',
+          content: msg.content,
+          timestamp: new Date(msg.timestamp),
+          // Metadata from assistant messages might contain results
+          results: msg.metadata?.results,
+          suggestions: msg.metadata?.suggestions,
+          searchMetadata: msg.metadata?.searchMetadata,
+        }));
+        setMessages(loadedMessages);
+      }
+    } catch (error) {
+      console.error('Failed to load conversation history:', error);
+      // Don't show error to user, just start fresh
+    } finally {
+      setIsLoadingHistory(false);
+    }
+  }, []);
 
   // Initialize session on mount
   useEffect(() => {
@@ -33,9 +71,11 @@ export function useChatbot(): UseChatbotReturn {
       try {
         // Check for existing session in localStorage
         const existingSessionId = localStorage.getItem(SESSION_STORAGE_KEY);
-        
+
         if (existingSessionId) {
           setSessionId(existingSessionId);
+          // Load conversation history for existing session
+          await loadHistory(existingSessionId);
         } else {
           // Create new session
           const newSessionId = await createConversation();
@@ -56,7 +96,7 @@ export function useChatbot(): UseChatbotReturn {
     };
 
     initializeSession();
-  }, []);
+  }, [loadHistory]);
 
   // Persist sessionId to localStorage when it changes
   useEffect(() => {
@@ -109,13 +149,14 @@ export function useChatbot(): UseChatbotReturn {
 
     } catch (error) {
       console.error('Failed to send message:', error);
-      
+
       // Add error message to state
       const errorMessage: ChatMessage = {
         id: `error-${Date.now()}`,
         role: 'assistant',
         content: 'I\'m sorry, I encountered an error. Please try again.',
         timestamp: new Date(),
+        suggestions: ['Try again', 'Start over', 'Browse marketplace'],
       };
 
       setMessages(prev => [...prev, errorMessage]);
@@ -133,14 +174,14 @@ export function useChatbot(): UseChatbotReturn {
     try {
       // Clear conversation on server
       await clearConversation(sessionId);
-      
+
       // Create new session
       const newSessionId = await createConversation();
       setSessionId(newSessionId);
-      
+
       // Clear messages
       setMessages([]);
-      
+
     } catch (error) {
       console.error('Failed to clear chat:', error);
       // Still clear local state even if server call fails
@@ -157,13 +198,19 @@ export function useChatbot(): UseChatbotReturn {
     }
   }, [sessionId]);
 
+  // Handle suggestion click - sends suggestion as a message
+  const handleSuggestionClick = useCallback((suggestion: string) => {
+    sendMessage(suggestion);
+  }, [sendMessage]);
+
   return {
     messages,
     sessionId,
     isLoading,
+    isLoadingHistory,
     sendMessage,
     clearChat,
     trackClick,
+    handleSuggestionClick,
   };
 }
-

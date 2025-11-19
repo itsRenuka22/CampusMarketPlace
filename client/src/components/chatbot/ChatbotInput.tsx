@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Loader2 } from 'lucide-react';
+import { Send, Loader2, Mic } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 interface ChatbotInputProps {
@@ -88,19 +88,22 @@ export function ChatbotInput({
         </button>
       </div>
       
-      {/* Character counter */}
-      <div className="flex justify-between items-center text-xs text-gray-500">
+      {/* Character counter and hints */}
+      <div className="flex justify-between items-center text-xs text-gray-400">
         <span>
-          Press Enter to send, Shift+Enter for new line
+          Enter to send
         </span>
-        <span className={cn(
-          isNearLimit && 'text-orange-500',
-          remainingChars < 0 && 'text-red-500'
-        )}>
-          {remainingChars} characters remaining
-        </span>
+        {isNearLimit && (
+          <span className={cn(
+            'text-orange-500',
+            remainingChars < 0 && 'text-red-500'
+          )}>
+            {remainingChars}
+          </span>
+        )}
       </div>
     </form>
   );
 }
+
 

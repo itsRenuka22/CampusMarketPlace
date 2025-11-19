@@ -41,6 +41,38 @@ export interface SearchMetadata {
   maxPrice?: number;
   keywords?: string[];
   totalResults: number;
+  searchTime?: number;
+  query?: string;
+}
+
+export interface ConversationHistory {
+  sessionId: string;
+  messages: HistoryMessage[];
+  messageCount: number;
+}
+
+export interface HistoryMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  metadata?: Record<string, any>;
+}
+
+export interface ChatbotSuggestions {
+  suggestions: string[];
+  categories: Array<{
+    id: string;
+    name: string;
+    icon: string;
+  }>;
+}
+
+export interface AIStatus {
+  aiEnabled: boolean;
+  provider: string;
+  fallbackEnabled: boolean;
+  timestamp: string;
 }
 
 // API configuration
@@ -60,7 +92,8 @@ export async function sendChatMessage(request: ChatbotRequest): Promise<ChatbotR
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
     }
 
     const data = await response.json();
@@ -74,13 +107,14 @@ export async function sendChatMessage(request: ChatbotRequest): Promise<ChatbotR
 /**
  * Create a new conversation session
  */
-export async function createConversation(): Promise<string> {
+export async function createConversation(userId?: string): Promise<string> {
   try {
     const response = await fetch(`${API_BASE_URL}/chatbot/conversations/new`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify({ userId }),
     });
 
     if (!response.ok) {
@@ -92,6 +126,26 @@ export async function createConversation(): Promise<string> {
   } catch (error) {
     console.error('Error creating conversation:', error);
     throw new Error('Failed to create conversation. Please try again.');
+  }
+}
+
+/**
+ * Get conversation history
+ */
+export async function getConversationHistory(sessionId: string): Promise<ConversationHistory> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/chatbot/conversations/${sessionId}`, {
+      method: 'GET',
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error getting conversation history:', error);
+    throw new Error('Failed to get conversation history. Please try again.');
   }
 }
 
@@ -116,14 +170,14 @@ export async function clearConversation(sessionId: string): Promise<void> {
 /**
  * Track listing click for analytics
  */
-export async function trackListingClick(listingId: string, sessionId: string): Promise<void> {
+export async function trackListingClick(listingId: string, sessionId: string, userId?: string): Promise<void> {
   try {
     const response = await fetch(`${API_BASE_URL}/chatbot/analytics/click`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ listingId, sessionId }),
+      body: JSON.stringify({ listingId, sessionId, userId }),
     });
 
     if (!response.ok) {
@@ -136,11 +190,11 @@ export async function trackListingClick(listingId: string, sessionId: string): P
 }
 
 /**
- * Get conversation history (placeholder for future implementation)
+ * Get suggested queries and categories
  */
-export async function getConversationHistory(sessionId: string): Promise<any> {
+export async function getSuggestions(): Promise<ChatbotSuggestions> {
   try {
-    const response = await fetch(`${API_BASE_URL}/chatbot/conversations/${sessionId}`, {
+    const response = await fetch(`${API_BASE_URL}/chatbot/suggestions`, {
       method: 'GET',
     });
 
@@ -150,8 +204,22 @@ export async function getConversationHistory(sessionId: string): Promise<any> {
 
     return await response.json();
   } catch (error) {
-    console.error('Error getting conversation history:', error);
-    throw new Error('Failed to get conversation history. Please try again.');
+    console.error('Error getting suggestions:', error);
+    // Return default suggestions on error
+    return {
+      suggestions: [
+        'Find textbooks for CMPE 202',
+        'Laptops under $500',
+        'Used furniture',
+        'School supplies',
+      ],
+      categories: [
+        { id: 'TEXTBOOKS', name: 'Textbooks', icon: 'book' },
+        { id: 'GADGETS', name: 'Electronics', icon: 'laptop' },
+        { id: 'ESSENTIALS', name: 'Essentials', icon: 'backpack' },
+        { id: 'NON_ESSENTIALS', name: 'Furniture & More', icon: 'chair' },
+      ],
+    };
   }
 }
 
@@ -171,3 +239,27 @@ export async function checkChatbotHealth(): Promise<boolean> {
   }
 }
 
+/**
+ * Get AI status
+ */
+export async function getAIStatus(): Promise<AIStatus> {
+  try {
+    const response = await fetch(`${API_BASE_URL}/chatbot/ai-status`, {
+      method: 'GET',
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error getting AI status:', error);
+    return {
+      aiEnabled: false,
+      provider: 'Unknown',
+      fallbackEnabled: true,
+      timestamp: new Date().toISOString(),
+    };
+  }
+}

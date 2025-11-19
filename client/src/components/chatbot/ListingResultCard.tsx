@@ -5,23 +5,28 @@ import { cn } from '../../lib/utils';
 
 interface ListingResultCardProps {
   listing: ListingSearchResult;
+  onClick?: () => void;
   onTrackClick?: (listingId: string) => void;
   className?: string;
 }
 
-export function ListingResultCard({ 
-  listing, 
+export function ListingResultCard({
+  listing,
+  onClick,
   onTrackClick,
-  className 
+  className
 }: ListingResultCardProps) {
   const [, setLocation] = useLocation();
 
   const handleClick = () => {
     // Track click for analytics
+    if (onClick) {
+      onClick();
+    }
     if (onTrackClick) {
       onTrackClick(listing.id);
     }
-    
+
     // Navigate to listing detail page
     setLocation(`/listing/${listing.id}`);
   };
@@ -121,4 +126,5 @@ export function ListingResultCard({
     </div>
   );
 }
+
 
