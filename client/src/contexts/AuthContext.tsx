@@ -86,18 +86,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const signup = async (email: string, password: string, fullName: string, studentId?: string): Promise<boolean> => {
     setIsLoading(true);
-    
+
     try {
       console.log('Signup attempt:', { email, password, fullName });
-      
+
       // Try to signup via API first
       try {
-        const response = await apiService.signup(email, password, fullName, studentId);
-        console.log('API signup successful:', response);
-        
+        const user = await apiService.signup(email, password, fullName, studentId);
+        console.log('API signup successful:', user);
+
+        // Note: apiService.signup already stores the token in localStorage
         // Store user session
-        localStorage.setItem('currentUser', JSON.stringify(response));
-        setUser(response);
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        console.log('Stored user in localStorage:', localStorage.getItem('currentUser'));
+        setUser(user);
+        console.log('Set user in AuthContext:', user);
+
+        // Establish WebSocket connection for real-time messaging
+        console.log('Establishing WebSocket connection for user:', user.id);
+        webSocketService.connect(user.id);
+
         setIsLoading(false);
         return true;
       } catch (apiError) {

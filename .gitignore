@@ -26,3 +26,7 @@ backend-java/target/
 # Uploads (keep folder, not files)
 backend-java/uploads/*
 !backend-java/uploads/.gitkeep
+
+# Build artifacts
+campus-marketplace@1.0.0
+vite

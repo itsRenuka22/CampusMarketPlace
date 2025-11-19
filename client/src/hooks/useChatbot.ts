@@ -8,6 +8,7 @@ import {
   type ChatbotResponse,
   type ChatbotRequest
 } from '../lib/chatbot-api';
+import { useAuth } from '../contexts/AuthContext';
 
 export interface ChatMessage {
   id: string;
@@ -33,6 +34,7 @@ export interface UseChatbotReturn {
 const SESSION_STORAGE_KEY = 'chatbot_session_id';
 
 export function useChatbot(): UseChatbotReturn {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -78,7 +80,7 @@ export function useChatbot(): UseChatbotReturn {
           await loadHistory(existingSessionId);
         } else {
           // Create new session
-          const newSessionId = await createConversation();
+          const newSessionId = await createConversation(user?.id);
           setSessionId(newSessionId);
           localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
         }
@@ -86,7 +88,7 @@ export function useChatbot(): UseChatbotReturn {
         console.error('Failed to initialize chatbot session:', error);
         // Still try to create a new session
         try {
-          const newSessionId = await createConversation();
+          const newSessionId = await createConversation(user?.id);
           setSessionId(newSessionId);
           localStorage.setItem(SESSION_STORAGE_KEY, newSessionId);
         } catch (createError) {
@@ -96,7 +98,7 @@ export function useChatbot(): UseChatbotReturn {
     };
 
     initializeSession();
-  }, [loadHistory]);
+  }, [loadHistory, user?.id]);
 
   // Persist sessionId to localStorage when it changes
   useEffect(() => {
@@ -130,6 +132,7 @@ export function useChatbot(): UseChatbotReturn {
       const request: ChatbotRequest = {
         message: message.trim(),
         sessionId,
+        userId: user?.id, // Include user ID for authentication checks
       };
 
       const response = await sendChatMessage(request);
@@ -176,7 +179,7 @@ export function useChatbot(): UseChatbotReturn {
       await clearConversation(sessionId);
 
       // Create new session
-      const newSessionId = await createConversation();
+      const newSessionId = await createConversation(user?.id);
       setSessionId(newSessionId);
 
       // Clear messages
@@ -187,16 +190,16 @@ export function useChatbot(): UseChatbotReturn {
       // Still clear local state even if server call fails
       setMessages([]);
     }
-  }, [sessionId]);
+  }, [sessionId, user?.id]);
 
   // Track listing click
   const trackClick = useCallback((listingId: string) => {
     if (sessionId) {
-      trackListingClick(listingId, sessionId).catch(error => {
+      trackListingClick(listingId, sessionId, user?.id).catch(error => {
         console.error('Failed to track click:', error);
       });
     }
-  }, [sessionId]);
+  }, [sessionId, user?.id]);
 
   // Handle suggestion click - sends suggestion as a message
   const handleSuggestionClick = useCallback((suggestion: string) => {

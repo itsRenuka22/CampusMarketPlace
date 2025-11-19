@@ -48,9 +48,14 @@ public class UserController {
             if (password == null || password.isEmpty()) {
                 return ResponseEntity.badRequest().body("Password is required");
             }
-            
+
             UserDto createdUser = userService.createUser(userDto, password);
-            return ResponseEntity.status(HttpStatus.CREATED).body(createdUser);
+
+            // Return same format as login for consistency
+            Map<String, Object> response = new HashMap<>();
+            response.put("user", createdUser);
+            response.put("token", "token-" + createdUser.getId());
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

@@ -209,6 +209,18 @@ public class ChatbotServiceAI {
      * Handle search function
      */
     private ChatbotResponse handleSearch(ChatbotResponse response, JsonNode arguments, ChatbotRequest request) {
+        // Check if user is authenticated before showing product listings
+        if (request.getUserId() == null || request.getUserId().trim().isEmpty()) {
+            response.setMessage("To view product listings and search items, please log in to your account. " +
+                "Once logged in, I can help you find textbooks, electronics, furniture, and more!");
+            response.setSuggestions(Arrays.asList(
+                "Go to login page",
+                "Create an account",
+                "Tell me more about Campus Marketplace"
+            ));
+            return response;
+        }
+
         // Extract search parameters from function arguments
         ExtractedSearchParams searchParams = extractSearchParamsFromArgs(arguments);
 
