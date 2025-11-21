@@ -54,6 +54,6 @@ jobs:
         run: docker build -t campus-marketplace-backend:latest ./backend-java
 
       - name: Build client Docker image
-        run: docker build -t campus-marketplace-client:latest ./client
+        run: docker build -f Dockerfile.frontend -t campus-marketplace-client:latest .
 
       # Optional: push step could go here (GHCR/DockerHub) — requires secrets
