@@ -1,0 +1,39 @@
+# ---- Build (Vite)
+FROM node:20-alpine AS build
+WORKDIR /app
+
+# Copy package files from root directory
+COPY package*.json ./
+RUN npm ci
+
+# Copy all frontend-related files
+COPY client ./client
+COPY vite.config.ts ./
+COPY tsconfig.json ./
+COPY tailwind.config.ts ./
+COPY postcss.config.js ./
+COPY components.json ./
+
+# Bake in the API URL the browser should call
+ARG VITE_API_BASE_URL=http://localhost:8080/api
+ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+
+# Build the frontend
+RUN npm run build
+
+# ---- Serve (Nginx)
+FROM nginx:1.27-alpine
+
+# Copy built files from dist/public (as configured in vite.config.ts)
+COPY --from=build /app/dist/public /usr/share/nginx/html
+
+# SPA fallback so refresh on routes works
+RUN printf 'server { \
+  listen 80; \
+  server_name _; \
+  root /usr/share/nginx/html; \
+  index index.html; \
+  location / { try_files $uri $uri/ /index.html; } \
+}' > /etc/nginx/conf.d/default.conf
+
+EXPOSE 80

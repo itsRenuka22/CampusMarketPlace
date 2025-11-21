@@ -1,0 +1,32 @@
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+*.code-workspace
+
+# Node / Vite builds
+node_modules/
+dist/
+.vite/
+client/node_modules/
+client/dist/
+client/.vite/
+
+# Java / Maven
+backend-java/target/
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# Env & misc
+.env
+.env.*
+!.env.sample
+!client/.env.sample
+
+# Uploads (keep folder, not files)
+backend-java/uploads/*
+!backend-java/uploads/.gitkeep
+
+# Build artifacts
+campus-marketplace@1.0.0
+vite

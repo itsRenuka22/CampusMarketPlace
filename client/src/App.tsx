@@ -4,6 +4,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ChatbotWidget } from "@/components/chatbot/ChatbotWidget";
+import ProtectedRoute from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
@@ -13,6 +15,7 @@ import ListingDetail from "@/pages/ListingDetail";
 import Dashboard from "@/pages/Dashboard";
 import Messages from "@/pages/Messages";
 import Admin from "@/pages/Admin";
+import Profile from "@/pages/Profile";
 
 function Router() {
   return (
@@ -20,11 +23,36 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
-      <Route path="/marketplace" component={Marketplace} />
-      <Route path="/listing/:id" component={ListingDetail} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/messages" component={Messages} />
-      <Route path="/admin" component={Admin} />
+      <Route path="/marketplace">
+        <ProtectedRoute>
+          <Marketplace />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/listing/:id">
+        <ProtectedRoute>
+          <ListingDetail />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/dashboard">
+        <ProtectedRoute>
+          <Dashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/messages">
+        <ProtectedRoute>
+          <Messages />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin">
+        <ProtectedRoute>
+          <Admin />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/profile/:id">
+        <ProtectedRoute>
+          <Profile />
+        </ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -37,6 +65,7 @@ function App() {
         <TooltipProvider>
           <Toaster />
           <Router />
+          <ChatbotWidget />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

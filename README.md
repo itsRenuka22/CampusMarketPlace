@@ -16,12 +16,46 @@ A modern, responsive campus marketplace application built for SJSU students to b
 ## 🚀 Features
 
 - **Smart Search & Filtering**: Real-time search with category filtering and price ranges
-- **AI Shopping Assistant**: Intelligent chat bot for personalized recommendations
+- **AI Shopping Assistant**: Intelligent chatbot powered by Google Gemini for natural language search
 - **Secure Trading**: SJSU email verification and admin moderation
 - **Real-time Messaging**: Direct communication between buyers and sellers
 - **Responsive Design**: Works seamlessly on mobile, tablet, and desktop
 - **Image Management**: Multiple photos per listing with drag-and-drop upload
 - **User Dashboard**: Manage listings, messages, and account settings
+
+## 🤖 AI Chatbot
+
+The Campus Marketplace includes an intelligent AI chatbot that helps students find items through natural conversation.
+
+### Features
+- **Natural Language Search**: Ask questions like "Find me a laptop under $500" or "Do you have CMPE 202 textbooks?"
+- **8-State Conversation Flow**: Greeting → Understanding → Gathering → Searching → Presenting → Refining → Assisting → Closing
+- **Context-Aware**: Remembers conversation history and previous searches
+- **Smart Suggestions**: Provides relevant follow-up actions and refinement options
+- **Seller Assistance**: Helps with next steps like contacting sellers
+
+### Usage Examples
+```
+User: "Hello"
+Bot: "Welcome to Campus Marketplace! What are you looking for today?"
+
+User: "Find laptops under $500"
+Bot: "I found 3 items matching your search..." [Shows results]
+
+User: "Show me only new condition"
+Bot: "Here are items in new condition..." [Filtered results]
+
+User: "How do I contact the seller?"
+Bot: "To contact a seller: 1. Click on the item..." [Step-by-step help]
+```
+
+### Configuration
+Set the `GEMINI_API_KEY` environment variable to enable AI features:
+```bash
+export GEMINI_API_KEY=your-api-key-here
+```
+
+For detailed chatbot documentation, see [Chatbot README](backend-java/src/main/java/com/campusmarketplace/chatbot/README.md).
 
 ## 🛠️ Tech Stack
 
@@ -35,10 +69,10 @@ A modern, responsive campus marketplace application built for SJSU students to b
 
 ### Backend
 - **Java Spring Boot 3.2.0**
-- **PostgreSQL 15** database
+- **PostgreSQL 16** database
 - **JPA/Hibernate** for ORM
 - **Spring Security** for authentication
-- **OpenAI API** for AI features
+- **Google Gemini API** for AI chatbot
 - **WebSocket** for real-time messaging
 
 ## 📦 Installation & Setup
@@ -52,44 +86,27 @@ A modern, responsive campus marketplace application built for SJSU students to b
 ### 1. Clone the Repository
 ```bash
 git clone <repository-url>
-cd campusMarketPlace/CampusMarketPlace
+cd <project-folder>
 ```
 
-### 2. Database Setup
+### 2. Docker
 ```bash
-# Start PostgreSQL service
-sudo service postgresql start
+# First time (or after changing Dockerfiles/compose):
+docker compose up -d --build
 
-# Create database
-createdb campus_marketplace
+# Later runs (no image/compose changes):
+docker compose up -d
+
+# Open the app:
+open http://localhost:3000
 
 # The application will automatically create tables and insert sample data
 ```
 
-### 3. Backend Setup
-```bash
-cd backend-java
-
-# Install dependencies
-mvn clean install
-
-# Start the backend server
-./start-backend.sh
-# OR manually: mvn spring-boot:run
-```
-
 The backend will start on `http://localhost:8080`
-
-### 4. Frontend Setup
-```bash
-# Install dependencies
-npm install
-
-# Start the development server
-npm run dev
-```
-
 The frontend will start on `http://localhost:3000`
+
+**Note**: To enable AI chatbot features, set the `GEMINI_API_KEY` environment variable before running docker-compose.
 
 ## 🔧 Configuration
 
@@ -102,7 +119,7 @@ The frontend will start on `http://localhost:3000`
 - `DATABASE_URL`: Database connection URL
 - `DATABASE_USERNAME`: Database username (default: postgres)
 - `DATABASE_PASSWORD`: Database password (default: password)
-- `OPENAI_API_KEY`: OpenAI API key for AI features
+- `GEMINI_API_KEY`: Google Gemini API key for AI chatbot
 - `SERVER_PORT`: Server port (default: 8080)
 - `CORS_ALLOWED_ORIGINS`: Allowed CORS origins
 
@@ -175,7 +192,7 @@ curl -X POST "http://localhost:8080/api/ai/chat" \
 ### Environment Variables for Production
 ```bash
 DATABASE_URL=jdbc:postgresql://your-db-host:5432/campus_marketplace
-OPENAI_API_KEY=your-openai-api-key
+GEMINI_API_KEY=your-gemini-api-key
 CORS_ALLOWED_ORIGINS=https://your-domain.com
 ```
 

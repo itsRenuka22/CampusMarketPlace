@@ -126,4 +126,18 @@ public class Listing {
     public enum ListingStatus {
         ACTIVE, SOLD, DRAFT, DELETED
     }
+    
+    public enum Condition {
+        NEW, LIKE_NEW, GOOD, FAIR, POOR
+    }
+    
+    // Additional methods for chatbot
+    public String getCourseCode() {
+        // This would need to be added as a field if course code tracking is needed
+        return null;
+    }
+    
+    public void setCourseCode(String courseCode) {
+        // This would need to be added as a field if course code tracking is needed
+    }
 }
