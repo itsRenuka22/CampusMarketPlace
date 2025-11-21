@@ -15,6 +15,7 @@ import ListingDetail from "@/pages/ListingDetail";
 import Dashboard from "@/pages/Dashboard";
 import Messages from "@/pages/Messages";
 import Admin from "@/pages/Admin";
+import Profile from "@/pages/Profile";
 
 function Router() {
   return (
@@ -45,6 +46,11 @@ function Router() {
       <Route path="/admin">
         <ProtectedRoute>
           <Admin />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/profile/:id">
+        <ProtectedRoute>
+          <Profile />
         </ProtectedRoute>
       </Route>
       <Route component={NotFound} />

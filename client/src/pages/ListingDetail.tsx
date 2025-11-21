@@ -257,7 +257,13 @@ export default function ListingDetail() {
                       <p className="text-sm text-muted-foreground">Member since {new Date(listing.seller.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" className="w-full" data-testid="button-view-profile">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => setLocation(`/profile/${listing.seller.id}`)}
+                    data-testid="button-view-profile"
+                  >
                     View Profile
                   </Button>
                 </CardContent>
