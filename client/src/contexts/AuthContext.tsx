@@ -123,10 +123,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logout = () => {
     // Disconnect WebSocket
     webSocketService.disconnect();
-    
+
     localStorage.removeItem('currentUser');
     localStorage.removeItem('authToken');
     setUser(null);
+
+    // Redirect to home page
+    window.location.href = '/';
   };
 
   const isAuthenticated = !!user;

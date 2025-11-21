@@ -182,8 +182,8 @@ export default function Marketplace() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {sortedListings.map((listing) => (
-                  <ListingCard 
-                    key={listing.id} 
+                  <ListingCard
+                    key={listing.id}
                     id={listing.id}
                     title={listing.title}
                     price={listing.price}
@@ -191,6 +191,7 @@ export default function Marketplace() {
                     image={convertImageUrls(listing.imageUrls || null)[0]}
                     imageUrls={convertImageUrls(listing.imageUrls || null)}
                     seller={{
+                      id: listing.seller?.id,
                       name: listing.seller?.fullName || listing.seller?.username,
                       fullName: listing.seller?.fullName,
                       avatar: listing.seller?.profileImageUrl

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ChatbotWidget } from "@/components/chatbot/ChatbotWidget";
+import ProtectedRoute from "@/components/ProtectedRoute";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import Login from "@/pages/Login";
@@ -21,11 +22,31 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
-      <Route path="/marketplace" component={Marketplace} />
-      <Route path="/listing/:id" component={ListingDetail} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/messages" component={Messages} />
-      <Route path="/admin" component={Admin} />
+      <Route path="/marketplace">
+        <ProtectedRoute>
+          <Marketplace />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/listing/:id">
+        <ProtectedRoute>
+          <ListingDetail />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/dashboard">
+        <ProtectedRoute>
+          <Dashboard />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/messages">
+        <ProtectedRoute>
+          <Messages />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin">
+        <ProtectedRoute>
+          <Admin />
+        </ProtectedRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );

@@ -11,7 +11,6 @@ import AIAssistant from "@/components/AIAssistant";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
-import { webSocketService } from "@/services/websocket";
 
 export default function ListingDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
@@ -50,6 +49,15 @@ export default function ListingDetail() {
       return;
     }
 
+    if (!listing.seller?.id) {
+      toast({
+        title: "Error",
+        description: "Seller information not available",
+        variant: "destructive"
+      });
+      return;
+    }
+
     // Check if user is trying to message themselves
     if (listing.seller.id === user.id) {
       toast({
@@ -61,71 +69,28 @@ export default function ListingDetail() {
     }
 
     try {
-      console.log('=== LISTING DETAIL DEBUG ===');
-      console.log('Listing:', listing);
-      console.log('Listing seller:', listing.seller);
-      console.log('Current user:', user);
-      console.log('Listing seller ID:', listing.seller?.id);
-      console.log('Current user ID:', user?.id);
-      console.log('Are they the same?', listing.seller?.id === user?.id);
-      
-      if (!listing.seller?.id) {
-        toast({
-          title: "Error",
-          description: "Seller information not available",
-          variant: "destructive"
-        });
-        return;
-      }
 
-      // Check if user is trying to message themselves
-      if (listing.seller.id === user.id) {
-        toast({
-          title: "Cannot Message Yourself",
-          description: "You cannot message yourself about your own listing. Please login as a different user to test messaging.",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Send initial message via WebSocket for real-time delivery
-      webSocketService.sendMessage(
-        user.id,
+      // Send message via API (this will handle both persistence and WebSocket delivery)
+      await apiService.sendMessage(
         listing.seller.id,
         `Hi! I'm interested in your listing "${listing.title}". Is it still available?`,
         listing.id
       );
 
-      // Also send via API for persistence
-      try {
-        await apiService.sendMessage(
-          listing.seller.id,
-          `Hi! I'm interested in your listing "${listing.title}". Is it still available?`,
-          listing.id
-        );
-      } catch (apiError) {
-        console.warn('API send failed, but WebSocket message sent:', apiError);
-      }
-
       toast({
         title: "Message Sent!",
-        description: "Your message has been sent to the seller. You can now continue the conversation.",
+        description: "Your message has been sent to the seller. Check the Messages tab.",
       });
 
-      // Navigate to messages page with the new conversation ID
-      // Generate consistent conversation ID (always sort user IDs alphabetically)
-      const userIds = [listing.seller.id, user.id].sort();
-      const conversationId = `conv-${userIds[0]}-${userIds[1]}`;
-      console.log('Generated conversation ID:', conversationId);
-      setLocation(`/messages?conversationId=${conversationId}`);
-    } catch (error) {
-      console.warn('Failed to send message:', error);
-      toast({
-        title: "Message Sent!",
-        description: "Your message has been sent to the seller. You can now continue the conversation.",
-      });
-      // Navigate to messages page even if API fails
+      // Navigate to messages page
       setLocation('/messages');
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      toast({
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive"
+      });
     }
   };
 

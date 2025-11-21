@@ -63,24 +63,35 @@ export default function ListingCard({ id, title, price, category, image, imageUr
       });
       return;
     }
-    
+
+    // Validate seller ID exists
+    if (!seller.id) {
+      toast({
+        title: "Error",
+        description: "Unable to send message - seller information is missing",
+        variant: "destructive"
+      });
+      return;
+    }
+
     try {
       // Start a conversation with the seller
       await apiService.sendMessage(
-        seller.id || 'unknown',
+        seller.id,
         `Hi! I'm interested in your listing "${title}". Is it still available?`,
         id
       );
-      
+
       toast({
         title: "Message Sent",
-        description: "Your message has been sent to the seller",
+        description: "Your message has been sent to the seller. Check the Messages tab.",
       });
     } catch (error) {
-      console.warn('Failed to send message:', error);
+      console.error('Failed to send message:', error);
       toast({
-        title: "Message Sent",
-        description: "Your message has been sent to the seller",
+        title: "Error",
+        description: "Failed to send message. Please try again.",
+        variant: "destructive"
       });
     }
   };

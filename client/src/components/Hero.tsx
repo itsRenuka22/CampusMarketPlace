@@ -1,8 +1,20 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
-import { Link } from "wouter";
+import { useLocation } from "wouter";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function Hero() {
+  const [, setLocation] = useLocation();
+  const { isAuthenticated } = useAuth();
+
+  const handleStartBrowsing = () => {
+    if (isAuthenticated) {
+      setLocation("/marketplace");
+    } else {
+      setLocation("/login");
+    }
+  };
+
   return (
     <section className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-accent/30 px-4">
       <div className="max-w-4xl mx-auto text-center space-y-8">
@@ -18,12 +30,15 @@ export default function Hero() {
           </p>
         </div>
 
-        <Link href="/marketplace">
-          <Button size="lg" className="text-lg px-12 py-6 h-auto rounded-full" data-testid="button-start-browsing">
-            Start Browsing
-            <ArrowRight className="ml-2 w-5 h-5" />
-          </Button>
-        </Link>
+        <Button
+          size="lg"
+          className="text-lg px-12 py-6 h-auto rounded-full"
+          onClick={handleStartBrowsing}
+          data-testid="button-start-browsing"
+        >
+          Start Browsing
+          <ArrowRight className="ml-2 w-5 h-5" />
+        </Button>
       </div>
     </section>
   );
