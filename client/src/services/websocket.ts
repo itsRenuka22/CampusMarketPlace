@@ -50,6 +50,9 @@ class WebSocketService {
     console.log('WebSocket URL: http://localhost:8080/ws');
 
     this.client = new Client({
+      // STOMP heartbeat settings (ms) - keep short for responsiveness
+      heartbeatIncoming: 5000,
+      heartbeatOutgoing: 5000,
       webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
       debug: (str) => {
         console.log('WebSocket Debug:', str);

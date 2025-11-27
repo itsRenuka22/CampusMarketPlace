@@ -13,10 +13,10 @@ export default function Footer() {
           <div>
             <h4 className="font-medium mb-4">Quick Links</h4>
             <div className="space-y-2 text-sm opacity-80">
-              <Link href="/about"><a data-testid="link-about" className="block hover:opacity-100">About</a></Link>
-              <Link href="/terms"><a data-testid="link-terms" className="block hover:opacity-100">Terms of Service</a></Link>
-              <Link href="/privacy"><a data-testid="link-privacy" className="block hover:opacity-100">Privacy Policy</a></Link>
-              <Link href="/contact"><a data-testid="link-contact" className="block hover:opacity-100">Contact</a></Link>
+              <Link href="/about" className="block hover:opacity-100" data-testid="link-about">About</Link>
+              <Link href="/terms" className="block hover:opacity-100" data-testid="link-terms">Terms of Service</Link>
+              <Link href="/privacy" className="block hover:opacity-100" data-testid="link-privacy">Privacy Policy</Link>
+              <Link href="/contact" className="block hover:opacity-100" data-testid="link-contact">Contact</Link>
             </div>
           </div>
           

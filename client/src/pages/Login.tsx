@@ -132,9 +132,9 @@ export default function Login() {
               <div className="flex items-center justify-between">
                 <Label htmlFor="password" data-testid="label-password">Password</Label>
                 <Link href="/forgot-password">
-                  <a className="text-sm text-primary hover:underline" data-testid="link-forgot-password">
+                  <span className="text-sm text-primary hover:underline" data-testid="link-forgot-password">
                     Forgot password?
-                  </a>
+                  </span>
                 </Link>
               </div>
               <div className="relative">
@@ -191,9 +191,9 @@ export default function Login() {
           <p className="text-center text-sm">
             Don't have an account?{" "}
             <Link href="/signup">
-              <a className="text-primary hover:underline font-medium" data-testid="link-signup">
+              <span className="text-primary hover:underline font-medium" data-testid="link-signup">
                 Sign up
-              </a>
+              </span>
             </Link>
           </p>
         </CardContent>

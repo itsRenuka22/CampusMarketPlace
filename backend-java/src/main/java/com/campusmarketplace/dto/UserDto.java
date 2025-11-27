@@ -35,6 +35,9 @@ public class UserDto {
     private String profileImageUrl;
     
     private Boolean isVerified;
+    private Boolean suspended;
+    private Boolean deleted;
+    private String role;
     
     private LocalDateTime createdAt;
     
@@ -75,6 +78,12 @@ public class UserDto {
     
     public Boolean getIsVerified() { return isVerified; }
     public void setIsVerified(Boolean isVerified) { this.isVerified = isVerified; }
+    public Boolean getSuspended() { return suspended; }
+    public void setSuspended(Boolean suspended) { this.suspended = suspended; }
+    public Boolean getDeleted() { return deleted; }
+    public void setDeleted(Boolean deleted) { this.deleted = deleted; }
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
     
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

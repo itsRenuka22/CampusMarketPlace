@@ -8,6 +8,7 @@ import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
 import AIAssistant from "@/components/AIAssistant";
+import ReportForm from "@/components/ReportForm";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
@@ -97,19 +98,22 @@ export default function ListingDetail() {
   // Helper function to convert image URLs to full URLs
   const convertImageUrls = (imageUrls: string[] | null): string[] => {
     if (!imageUrls) return [];
-    
+    // Use the same API base as our apiService so environments remain consistent
+    const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || 'http://localhost:8080/api';
+    const IMAGE_BASE = API_BASE.replace(/\/api$/, '') + '/api/listings/images';
+
     return imageUrls.map(url => {
       // If it's already a full URL or data URL, return as is
-      if (url.startsWith('http') || url.startsWith('data:')) {
+      if (typeof url === 'string' && (url.startsWith('http') || url.startsWith('data:'))) {
         return url;
       }
-      // If it's a file path, convert to full API URL
-      if (url.startsWith('/uploads/')) {
-        const filename = url.split('/uploads/')[1];
-        return `http://localhost:8080/api/listings/images/${filename}`;
-      }
-      return url;
-    });
+
+      // If it's a path like '/uploads/...' or just a filename, normalize to the image endpoint
+      const segments = String(url || '').split('/');
+      const filename = segments[segments.length - 1];
+      if (!filename) return '';
+      return `${IMAGE_BASE}/${encodeURIComponent(filename)}`;
+    }).filter(Boolean) as string[];
   };
 
   // Fetch listing data
@@ -145,6 +149,15 @@ export default function ListingDetail() {
 
   // Get images from the listing
   const images = listing ? convertImageUrls(listing.imageUrls || null) : [];
+
+  // Compute a safe "Member since" label. Prefer seller.createdAt, fall back to listing.createdAt.
+  const memberSinceLabel = (() => {
+    const raw = listing?.seller?.createdAt || listing?.createdAt;
+    if (!raw) return null;
+    const d = new Date(raw as string);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  })();
 
   // Helper function to get time ago
   const getTimeAgo = (createdAt: string) => {
@@ -205,27 +218,46 @@ export default function ListingDetail() {
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
             <div className="lg:col-span-3 space-y-4">
               <div className="aspect-[4/3] bg-muted rounded-lg overflow-hidden">
-                <img
-                  src={images[selectedImage]}
-                  alt="Listing"
-                  className="w-full h-full object-cover"
-                  data-testid="img-main"
-                />
+                {images.length === 0 ? (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                    <div className="text-center">
+                      <div className="w-24 h-24 bg-white rounded-md shadow-sm mb-3" />
+                      <div>No image available</div>
+                    </div>
+                  </div>
+                ) : (
+                  <img
+                    src={images[selectedImage]}
+                    alt="Listing"
+                    className="w-full h-full object-cover"
+                    data-testid="img-main"
+                    onError={(e) => {
+                      // fallback to a lightweight inline SVG placeholder if image fails to load
+                      (e.currentTarget as HTMLImageElement).src = `data:image/svg+xml;utf8,${encodeURIComponent(
+                        "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'><rect fill='%23e5e7eb' width='100%' height='100%'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-family='Arial' font-size='20'>No image</text></svg>"
+                      )}`;
+                    }}
+                  />
+                )}
               </div>
               
               <div className="flex gap-2 overflow-x-auto">
-                {images.map((img, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setSelectedImage(idx)}
-                    className={`flex-shrink-0 w-24 h-24 rounded-md overflow-hidden border-2 transition-colors ${
-                      selectedImage === idx ? "border-primary" : "border-transparent"
-                    }`}
-                    data-testid={`button-thumbnail-${idx}`}
-                  >
-                    <img src={img} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
-                  </button>
-                ))}
+                {images.length === 0 ? (
+                  <div className="flex-shrink-0 w-24 h-24 rounded-md bg-white border border-dashed flex items-center justify-center text-sm text-muted-foreground">No thumbnails</div>
+                ) : (
+                  images.map((img, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => setSelectedImage(idx)}
+                      className={`flex-shrink-0 w-24 h-24 rounded-md overflow-hidden border-2 transition-colors ${
+                        selectedImage === idx ? "border-primary" : "border-transparent"
+                      }`}
+                      data-testid={`button-thumbnail-${idx}`}
+                    >
+                      <img src={img} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).src = `data:image/svg+xml;utf8,${encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 150'><rect fill='%23ffffff' width='100%' height='100%'/><rect x='10' y='10' width='180' height='130' fill='%23f3f4f6' stroke='%23e5e7eb' rx='6'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%239ca3af' font-family='Arial' font-size='12'>No image</text></svg>")}`; }} />
+                    </button>
+                  ))
+                )}
               </div>
             </div>
 
@@ -254,7 +286,7 @@ export default function ListingDetail() {
                           </>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground">Member since {new Date(listing.seller.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</p>
+                      <p className="text-sm text-muted-foreground">{memberSinceLabel ? `Member since ${memberSinceLabel}` : 'Member since —'}</p>
                     </div>
                   </div>
                   <Button
@@ -306,10 +338,16 @@ export default function ListingDetail() {
                   Chat with Seller
                 </Button>
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" data-testid="button-report">
-                    <Flag className="mr-2 w-4 h-4" />
-                    Report
-                  </Button>
+                  <ReportForm 
+                    listingId={listing.id} 
+                    listingTitle={listing.title}
+                    trigger={
+                      <Button variant="outline" data-testid="button-report">
+                        <Flag className="mr-2 w-4 h-4" />
+                        Report
+                      </Button>
+                    }
+                  />
                   <Button variant="outline" data-testid="button-share">
                     <Share2 className="mr-2 w-4 h-4" />
                     Share

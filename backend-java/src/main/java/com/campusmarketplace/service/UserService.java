@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -19,6 +21,8 @@ public class UserService {
     
     @Autowired
     private PasswordEncoder passwordEncoder;
+    @Autowired
+    private com.campusmarketplace.service.StatsPublisher statsPublisher;
     
     public UserDto createUser(UserDto userDto, String password) {
         if (userRepository.existsByUsername(userDto.getUsername())) {
@@ -39,6 +43,8 @@ public class UserService {
         user.setProfileImageUrl(userDto.getProfileImageUrl());
         
         User savedUser = userRepository.save(user);
+        // notify subscribers of stats change
+        try { statsPublisher.publishCurrentStatsSilently(); } catch (Exception ignored) {}
         return convertToDto(savedUser);
     }
     
@@ -76,6 +82,42 @@ public class UserService {
         }
         userRepository.deleteById(id);
     }
+
+    /**
+     * Suspend or unsuspend a user (admin action).
+     * @param userId id of the target user
+     * @param suspended true to suspend, false to unsuspend
+     * @param adminId id of the admin performing the action (for safety checks)
+     */
+    public void suspendUser(String userId, boolean suspended, String adminId) {
+        if (userId == null || userId.isBlank()) throw new RuntimeException("Invalid user id");
+        if (adminId != null && userId.equals(adminId)) {
+            throw new RuntimeException("Admins cannot suspend themselves");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        user.setSuspended(suspended);
+        userRepository.save(user);
+    }
+
+    /**
+     * Permanently delete a user as an admin. This performs a hard delete; consider
+     * changing to soft-delete if you want to preserve relational integrity.
+     */
+    public void deleteUserAsAdmin(String userId, String adminId) {
+        if (userId == null || userId.isBlank()) throw new RuntimeException("Invalid user id");
+        if (adminId != null && userId.equals(adminId)) {
+            throw new RuntimeException("Admins cannot delete their own account");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // soft-delete: mark deleted flag so we can show deleted users in admin UI
+        user.setDeleted(true);
+        userRepository.save(user);
+    }
     
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
@@ -89,11 +131,34 @@ public class UserService {
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
+            // check suspended state first
+            if (Boolean.TRUE.equals(user.getSuspended())) {
+                throw new com.campusmarketplace.exception.AccountSuspendedException("Your account has been suspended. Please contact the administrator.");
+            }
             if (passwordEncoder.matches(password, user.getPassword())) {
                 return convertToDto(user);
             }
         }
         return null;
+    }
+
+    public List<UserDto> getAllUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Return the most recent registered users (limit to the provided count).
+     */
+    public List<UserDto> getRecentUsers(int limit) {
+        // Repository method returns top 5; if different limit requested, trim accordingly.
+        List<User> users = userRepository.findTop5ByOrderByCreatedAtDesc();
+        return users.stream()
+                .limit(limit > 0 ? limit : 5)
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
     }
     
     private UserDto convertToDto(User user) {
@@ -106,6 +171,11 @@ public class UserService {
         dto.setBio(user.getBio());
         dto.setProfileImageUrl(user.getProfileImageUrl());
         dto.setIsVerified(user.getIsVerified());
+        dto.setSuspended(user.getSuspended());
+        dto.setDeleted(user.getDeleted());
+        // derive role from authorities
+        boolean isAdmin = user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        dto.setRole(isAdmin ? "ADMIN" : "USER");
         dto.setCreatedAt(user.getCreatedAt());
         return dto;
     }

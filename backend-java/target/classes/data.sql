@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     bio TEXT,
     profile_image_url VARCHAR(500),
     is_verified BOOLEAN DEFAULT FALSE,
+    suspended BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -56,8 +57,28 @@ CREATE TABLE IF NOT EXISTS messages (
     FOREIGN KEY (listing_id) REFERENCES listings(id)
 );
 
+-- Create Reports Table
+CREATE TABLE IF NOT EXISTS reports (
+    id BIGINT PRIMARY KEY DEFAULT nextval('reports_id_seq'),
+    entity_id VARCHAR(36) NOT NULL,
+    reporter_id VARCHAR(36) NOT NULL,
+    report_type VARCHAR(50) NOT NULL,
+    notes TEXT,
+    evidence_url VARCHAR(500),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(20) DEFAULT 'PENDING',
+    description TEXT,
+    entity_type VARCHAR(20) DEFAULT 'LISTING',
+    reporter_email VARCHAR(100),
+    admin_notes TEXT,
+    resolved_at TIMESTAMP,
+    resolved_by VARCHAR(36),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Insert Dummy Users
 INSERT INTO users (id, username, email, password, full_name, student_id, bio, profile_image_url, is_verified) VALUES
+('admin-000', 'admin', 'admin@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Campus Admin', NULL, 'Site administrator account (seeded for dev)', '/avatars/admin.jpg', true),
 ('user-001', 'sarah_j', 'sarah.johnson@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Sarah Johnson', 'SJSU001', 'Computer Science student, love coding and helping others!', '/avatars/sarah.jpg', true),
 ('user-002', 'mike_chen', 'mike.chen@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Mike Chen', 'SJSU002', 'Engineering student, passionate about technology and innovation.', '/avatars/mike.jpg', true),
 ('user-003', 'emily_davis', 'emily.davis@sjsu.edu', '$2a$10$N9qo8uLOickgx2ZMRZoMye', 'Emily Davis', 'SJSU003', 'Business student, entrepreneur at heart.', '/avatars/emily.jpg', false),
@@ -127,3 +148,45 @@ CREATE INDEX IF NOT EXISTS idx_messages_listing ON messages(listing_id);
 -- Update timestamps
 UPDATE users SET updated_at = CURRENT_TIMESTAMP;
 UPDATE listings SET updated_at = CURRENT_TIMESTAMP;
+
+-- Update Reports Table to Add Default Values for New Columns
+-- Safely migrate the id column to BIGINT
+DO $$
+BEGIN
+    -- Step 1: Create a temporary column with BIGINT type and auto-increment values
+    ALTER TABLE reports ADD COLUMN temp_id BIGINT GENERATED ALWAYS AS IDENTITY;
+
+    -- Step 2: Drop the old id column
+    ALTER TABLE reports DROP COLUMN id;
+
+    -- Step 3: Rename the temporary column to id
+    ALTER TABLE reports RENAME COLUMN temp_id TO id;
+
+    -- Step 4: Set the id column as the primary key
+    ALTER TABLE reports ADD PRIMARY KEY (id);
+END $$;
+
+-- Add default values for new columns
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS listing_id BIGINT DEFAULT 0;
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS reason VARCHAR(255) DEFAULT 'OTHER';
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS user_id BIGINT DEFAULT 0;
+
+-- Create Settings Table for application-level system settings
+CREATE TABLE IF NOT EXISTS settings (
+    key VARCHAR(255) PRIMARY KEY,
+    value JSONB,
+    updated_by VARCHAR(100),
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Audit table for settings changes
+CREATE TABLE IF NOT EXISTS settings_audit (
+    id BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    key_name VARCHAR(255),
+    old_value JSONB,
+    new_value JSONB,
+    changed_by VARCHAR(100),
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    operation VARCHAR(20)
+);
+CREATE INDEX IF NOT EXISTS idx_settings_audit_key ON settings_audit(key_name);

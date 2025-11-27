@@ -18,10 +18,10 @@ export default function Navigation() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <Link href="/">
-            <a className="flex items-center gap-2 hover-elevate px-3 py-2 rounded-md transition-colors" data-testid="link-home">
+            <span className="flex items-center gap-2 hover-elevate px-3 py-2 rounded-md transition-colors" data-testid="link-home">
               <GraduationCap className="w-6 h-6 text-primary" />
               <span className="text-lg font-semibold">Campus Marketplace</span>
-            </a>
+            </span>
           </Link>
 
           <div className="hidden md:flex items-center gap-4">

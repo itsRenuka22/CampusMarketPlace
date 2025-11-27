@@ -42,4 +42,10 @@ public interface ListingRepository extends JpaRepository<Listing, String> {
     List<Listing> findTop10ByStatusOrderByCreatedAtDesc(Listing.ListingStatus status);
     
     List<Listing> findByStatus(Listing.ListingStatus status);
+
+    // Return the most recent listings regardless of status
+    List<Listing> findTop5ByOrderByCreatedAtDesc();
+
+    // Count helper for stats
+    long countByStatus(Listing.ListingStatus status);
 }

@@ -16,6 +16,10 @@ import Dashboard from "@/pages/Dashboard";
 import Messages from "@/pages/Messages";
 import Admin from "@/pages/Admin";
 import Profile from "@/pages/Profile";
+import AdminReports from "@/pages/AdminReports";
+import AdminUsers from "@/pages/AdminUsers";
+import AdminListings from "@/pages/AdminListings";
+import AdminSettings from "@/pages/AdminSettings";
 
 function Router() {
   return (
@@ -46,6 +50,26 @@ function Router() {
       <Route path="/admin">
         <ProtectedRoute>
           <Admin />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin/reports">
+        <ProtectedRoute>
+          <AdminReports />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin/users">
+        <ProtectedRoute>
+          <AdminUsers />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin/listings">
+        <ProtectedRoute>
+          <AdminListings />
+        </ProtectedRoute>
+      </Route>
+      <Route path="/admin/settings">
+        <ProtectedRoute>
+          <AdminSettings />
         </ProtectedRoute>
       </Route>
       <Route path="/profile/:id">

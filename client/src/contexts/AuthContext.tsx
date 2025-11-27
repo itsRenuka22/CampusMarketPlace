@@ -30,10 +30,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           const parsedUser = JSON.parse(storedUser);
           console.log('AuthContext - Parsed user:', parsedUser);
           setUser(parsedUser);
-          
-          // Establish WebSocket connection for existing user
-          console.log('Establishing WebSocket connection for existing user:', parsedUser.id);
-          webSocketService.connect(parsedUser.id);
+          // NOTE: Do NOT auto-connect WebSocket here. Connect lazily when the user
+          // opens the Messages page to avoid an extra connection during initial render.
+          // Messages.tsx already connects with: webSocketService.connect(user.id)
         } else {
           console.log('AuthContext - No stored user found');
         }
@@ -66,9 +65,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(response.user);
         console.log('Set user in AuthContext:', response.user);
         
-        // Establish WebSocket connection for real-time messaging
-        console.log('Establishing WebSocket connection for user:', response.user.id);
-        webSocketService.connect(response.user.id);
+  // Do not auto-connect WebSocket here. Messages page will connect when needed.
+  // If you prefer to auto-connect immediately after login, uncomment the line below.
+  // webSocketService.connect(response.user.id);
         
         setIsLoading(false);
         return true;
@@ -133,7 +132,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const isAuthenticated = !!user;
-  const isAdmin = user?.email === 'admin@sjsu.edu' || user?.username === 'admin';
+  // Determine admin by explicit role when available, fallback to legacy checks
+  const isAdmin = (user?.role && user.role.toUpperCase() === 'ADMIN') || user?.email === 'admin@sjsu.edu' || user?.username === 'admin';
+
+  // While we load the stored user from localStorage, avoid rendering the app
+  // children to prevent a UI "jump" when user changes from null -> object.
+  if (isLoading) {
+    return <div>Loading...</div>;
+  }
 
   return (
     <AuthContext.Provider value={{
