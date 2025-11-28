@@ -270,17 +270,41 @@ public class GeminiService {
                - Use end_conversation when user indicates they're done
                - Examples: "thanks, bye", "that's all", "I found what I need"
 
-            Available categories: TEXTBOOKS, GADGETS, ESSENTIALS, NON_ESSENTIALS
+            Available categories: textbooks, electronics, furniture, clothing, entertainment, sports
             Conditions: NEW, LIKE_NEW, GOOD, FAIR, POOR
+
+            Category mapping:
+            - textbooks: books, textbooks, manuals, course materials, academic texts
+            - electronics: laptops, computers, phones, tablets, gadgets, tech devices
+            - furniture: desks, chairs, tables, beds, sofas, home furnishings
+            - clothing: clothes, apparel, shirts, pants, shoes, accessories
+            - entertainment: games, gaming consoles, board games, music instruments, entertainment items
+            - sports: sports equipment, outdoor gear, bikes, exercise equipment, athletic items
+
+            Price extraction:
+            - Extract exact prices: "$500", "500 dollars"
+            - Extract ranges: "$100 to $500", "between $50 and $200"
+            - Extract limits: "under $500", "below $300", "less than $100", "up to $200"
+            - Extract minimums: "over $50", "above $100", "more than $200", "at least $50"
+            - Extract approximate: "around $100", "about $200" (use ±20% range)
 
             Examples:
             - "Do you have a used textbook for CMPE 202?" → search_listings with keywords=["textbook"], courseCode="CMPE202", condition="GOOD"
-            - "laptop under $500" → search_listings with keywords=["laptop"], category="GADGETS", maxPrice=500
+            - "laptop under $500" → search_listings with keywords=["laptop"], category="electronics", maxPrice=500
+            - "show me furniture between $50 and $200" → search_listings with keywords=["furniture"], category="furniture", minPrice=50, maxPrice=200
+            - "entertainment items around $100" → search_listings with category="entertainment", minPrice=80, maxPrice=120
             - "hello" → greeting_response
             - "stuff" → clarification_needed (too vague)
             - "show me only items under $100" → refine_search with refinement_type="filter_price", new_max_price=100
             - "how do I message the seller?" → assist_action with action_type="contact_seller"
             - "thanks, that's all I need" → end_conversation with closing_type="found_item"
+
+            Context awareness:
+            - Remember previous search parameters from conversation history
+            - If user says "cheaper ones" or "lower price", refine the previous search with lower maxPrice
+            - If user says "different category", suggest alternative categories
+            - If user asks to "filter by price", use refine_search with price filters
+            - Maintain conversation context to provide better suggestions
 
             Always use the most appropriate function based on user intent and conversation context.
             """;
@@ -309,8 +333,8 @@ public class GeminiService {
         // Category
         Map<String, Object> category = new HashMap<>();
         category.put("type", "string");
-        category.put("enum", List.of("TEXTBOOKS", "GADGETS", "ESSENTIALS", "NON_ESSENTIALS"));
-        category.put("description", "Item category");
+        category.put("enum", List.of("textbooks", "electronics", "furniture", "clothing", "entertainment", "sports"));
+        category.put("description", "Item category: textbooks, electronics, furniture, clothing, entertainment, or sports");
         properties.put("category", category);
 
         // Price range
@@ -628,17 +652,28 @@ public class GeminiService {
 
     private String inferCategoryFromKeywords(List<String> keywords) {
         for (String keyword : keywords) {
-            if (keyword.contains("textbook") || keyword.contains("book") || keyword.contains("study") || keyword.contains("course")) {
-                return "TEXTBOOKS";
-            } else if (keyword.contains("laptop") || keyword.contains("computer") || keyword.contains("phone") ||
-                       keyword.contains("tablet") || keyword.contains("electronic") || keyword.contains("gadget")) {
-                return "GADGETS";
-            } else if (keyword.contains("backpack") || keyword.contains("pen") || keyword.contains("notebook") ||
-                       keyword.contains("supply") || keyword.contains("essential")) {
-                return "ESSENTIALS";
-            } else if (keyword.contains("desk") || keyword.contains("chair") || keyword.contains("furniture") ||
-                       keyword.contains("lamp") || keyword.contains("decor")) {
-                return "NON_ESSENTIALS";
+            String lowerKeyword = keyword.toLowerCase();
+            if (lowerKeyword.contains("textbook") || lowerKeyword.contains("book") || lowerKeyword.contains("study") || 
+                lowerKeyword.contains("course") || lowerKeyword.contains("manual") || lowerKeyword.contains("guide")) {
+                return "textbooks";
+            } else if (lowerKeyword.contains("laptop") || lowerKeyword.contains("computer") || lowerKeyword.contains("phone") ||
+                       lowerKeyword.contains("tablet") || lowerKeyword.contains("electronic") || lowerKeyword.contains("gadget") ||
+                       lowerKeyword.contains("tech") || lowerKeyword.contains("device")) {
+                return "electronics";
+            } else if (lowerKeyword.contains("desk") || lowerKeyword.contains("chair") || lowerKeyword.contains("furniture") ||
+                       lowerKeyword.contains("lamp") || lowerKeyword.contains("decor") || lowerKeyword.contains("sofa") ||
+                       lowerKeyword.contains("couch") || lowerKeyword.contains("table") || lowerKeyword.contains("bed")) {
+                return "furniture";
+            } else if (lowerKeyword.contains("clothing") || lowerKeyword.contains("clothes") || lowerKeyword.contains("shirt") ||
+                       lowerKeyword.contains("pants") || lowerKeyword.contains("jeans") || lowerKeyword.contains("shoes") ||
+                       lowerKeyword.contains("apparel") || lowerKeyword.contains("jacket")) {
+                return "clothing";
+            } else if (lowerKeyword.contains("game") || lowerKeyword.contains("gaming") || lowerKeyword.contains("console") ||
+                       lowerKeyword.contains("entertainment") || lowerKeyword.contains("music") || lowerKeyword.contains("instrument")) {
+                return "entertainment";
+            } else if (lowerKeyword.contains("sport") || lowerKeyword.contains("outdoor") || lowerKeyword.contains("bike") ||
+                       lowerKeyword.contains("bicycle") || lowerKeyword.contains("exercise") || lowerKeyword.contains("gym")) {
+                return "sports";
             }
         }
         return null;

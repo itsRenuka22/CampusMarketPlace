@@ -35,12 +35,22 @@ public class QueryExtractionService {
         "printer", Arrays.asList("print", "inkjet", "laser printer")
     );
     
-    // Category keywords mapping
+    // Category keywords mapping - supports all frontend categories
     private static final Map<String, String> CATEGORY_KEYWORDS = Map.of(
-        "TEXTBOOKS", "textbook,book,manual,guide,text,study,academic,course,class",
-        "GADGETS", "laptop,computer,phone,smartphone,tablet,calculator,printer,headphones,earbuds,charger,cable",
-        "ESSENTIALS", "backpack,bag,notebook,pen,pencil,highlighter,stapler,scissors,tape,binder,folder",
-        "NON_ESSENTIALS", "desk,chair,table,lamp,bed,sofa,couch,decor,art,poster,plant,kitchen,appliance"
+        "textbooks", "textbook,book,manual,guide,text,study,academic,course,class,textbook,reading,literature",
+        "electronics", "laptop,computer,phone,smartphone,tablet,calculator,printer,headphones,earbuds,charger,cable,electronic,device,gadget,tech,technology,iphone,android,ipad,macbook,pc,monitor,keyboard,mouse",
+        "furniture", "desk,chair,table,lamp,bed,sofa,couch,decor,art,poster,plant,kitchen,appliance,furniture,armchair,bookshelf,shelf,drawer,cabinet,wardrobe",
+        "clothing", "clothing,clothes,shirt,pants,jeans,jacket,coat,sweater,hoodie,dress,shoes,sneakers,boots,accessories,bag,purse,backpack",
+        "entertainment", "game,gaming,console,controller,board game,card game,music,instrument,guitar,piano,headphones,speaker,entertainment,fun,recreation",
+        "sports", "sports,outdoor,bike,bicycle,exercise,equipment,gym,yoga,mat,tennis,racket,ball,football,basketball,soccer,outdoor,gear,equipment"
+    );
+    
+    // Category aliases for mapping between frontend and backend
+    private static final Map<String, String> CATEGORY_ALIASES = Map.of(
+        "TEXTBOOKS", "textbooks",
+        "GADGETS", "electronics",
+        "ESSENTIALS", "textbooks", // Essentials can map to textbooks or general
+        "NON_ESSENTIALS", "furniture" // Non-essentials often map to furniture
     );
     
     /**
@@ -154,7 +164,7 @@ public class QueryExtractionService {
     }
     
     /**
-     * Infer category from keywords
+     * Infer category from keywords with semantic matching
      */
     public String inferCategory(String text) {
         if (text == null || text.trim().isEmpty()) {
@@ -163,16 +173,65 @@ public class QueryExtractionService {
         
         String lowerText = text.toLowerCase();
         
+        // Score each category based on keyword matches
+        Map<String, Integer> categoryScores = new HashMap<>();
+        
         for (Map.Entry<String, String> entry : CATEGORY_KEYWORDS.entrySet()) {
+            String category = entry.getKey();
             String[] keywords = entry.getValue().split(",");
+            int score = 0;
+            
             for (String keyword : keywords) {
-                if (lowerText.contains(keyword.trim())) {
-                    return entry.getKey();
+                String trimmedKeyword = keyword.trim();
+                // Exact match gets higher score
+                if (lowerText.contains(trimmedKeyword)) {
+                    score += 2;
                 }
+                // Partial word match gets lower score
+                else if (lowerText.matches(".*\\b" + trimmedKeyword + ".*")) {
+                    score += 1;
+                }
+            }
+            
+            if (score > 0) {
+                categoryScores.put(category, score);
             }
         }
         
+        // Return category with highest score
+        if (!categoryScores.isEmpty()) {
+            return categoryScores.entrySet().stream()
+                .max(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .orElse(null);
+        }
+        
         return null;
+    }
+    
+    /**
+     * Normalize category name to match frontend categories
+     */
+    public String normalizeCategory(String category) {
+        if (category == null || category.trim().isEmpty()) {
+            return null;
+        }
+        
+        String normalized = category.toLowerCase().trim();
+        
+        // Check if it's already a valid frontend category
+        if (CATEGORY_KEYWORDS.containsKey(normalized)) {
+            return normalized;
+        }
+        
+        // Check aliases
+        String upperCategory = category.toUpperCase();
+        if (CATEGORY_ALIASES.containsKey(upperCategory)) {
+            return CATEGORY_ALIASES.get(upperCategory);
+        }
+        
+        // Try to infer from the category name itself
+        return inferCategory(category);
     }
     
     /**
@@ -193,8 +252,11 @@ public class QueryExtractionService {
         // Extract price range
         PriceRange priceRange = extractPriceRange(text);
         
-        // Infer category
+        // Infer category and normalize it
         String category = inferCategory(text);
+        if (category != null) {
+            category = normalizeCategory(category);
+        }
         
         // Extract condition (simple keyword matching)
         String condition = extractCondition(text);
@@ -210,22 +272,61 @@ public class QueryExtractionService {
     }
     
     /**
-     * Extract keywords from text
+     * Extract keywords from text with semantic awareness
      */
     private List<String> extractKeywords(String text) {
         // Common stop words to filter out
-        Set<String> stopWords = Set.of("a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "is", "are", "was", "were", "be", "been", "have", "has", "had", "do", "does", "did", "will", "would", "could", "should", "may", "might", "can", "the", "this", "that", "these", "those", "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them");
+        Set<String> stopWords = Set.of("a", "an", "and", "or", "but", "in", "on", "at", "to", "for", "of", "with", "by", "is", "are", "was", "were", "be", "been", "have", "has", "had", "do", "does", "did", "will", "would", "could", "should", "may", "might", "can", "the", "this", "that", "these", "those", "i", "you", "he", "she", "it", "we", "they", "me", "him", "her", "us", "them", "looking", "want", "need", "find", "get", "buy", "search", "show", "any", "some", "all");
         
         // Split by common delimiters and filter
         String[] words = text.toLowerCase()
                 .replaceAll("[^a-zA-Z0-9\\s]", " ")
                 .split("\\s+");
         
-        return Arrays.stream(words)
+        List<String> keywords = Arrays.stream(words)
                 .filter(word -> word.length() > 2)
                 .filter(word -> !stopWords.contains(word))
                 .distinct()
                 .toList();
+        
+        // Expand with synonyms for better semantic matching
+        return expandKeywords(keywords);
+    }
+    
+    /**
+     * Calculate semantic similarity between two strings using Levenshtein-like approach
+     */
+    public double calculateSemanticSimilarity(String text1, String text2) {
+        if (text1 == null || text2 == null) return 0.0;
+        
+        String lower1 = text1.toLowerCase();
+        String lower2 = text2.toLowerCase();
+        
+        // Exact match
+        if (lower1.equals(lower2)) return 1.0;
+        
+        // Contains match
+        if (lower1.contains(lower2) || lower2.contains(lower1)) return 0.8;
+        
+        // Word overlap
+        String[] words1 = lower1.split("\\s+");
+        String[] words2 = lower2.split("\\s+");
+        int commonWords = 0;
+        int totalWords = Math.max(words1.length, words2.length);
+        
+        for (String word1 : words1) {
+            for (String word2 : words2) {
+                if (word1.equals(word2)) {
+                    commonWords++;
+                    break;
+                } else if (word1.contains(word2) || word2.contains(word1)) {
+                    commonWords += 0.5;
+                    break;
+                }
+            }
+        }
+        
+        return totalWords > 0 ? (double) commonWords / totalWords : 0.0;
     }
     
     /**
