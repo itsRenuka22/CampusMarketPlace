@@ -470,7 +470,7 @@ class ApiService {
       throw new Error('Invalid report data: listingId is required');
     }
 
-    const currentUser = this.getCurrentUser ? this.getCurrentUser() : null;
+    const currentUser = this.getCurrentUser();
     const userId = currentUser?.id || reportData.userId || null;
 
     if (!userId) {

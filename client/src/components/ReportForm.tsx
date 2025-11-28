@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, cloneElement, isValidElement } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,14 @@ export default function ReportForm({ listingId, listingTitle, trigger }: ReportF
     notes: '',
     evidenceUrl: ''
   });
+
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) {
+      // Reset form when dialog closes
+      setFormData({ reason: '', notes: '', evidenceUrl: '' });
+    }
+  };
 
   const reportReasons = [
     { value: 'SPAM', label: 'Spam' },
@@ -77,16 +85,40 @@ export default function ReportForm({ listingId, listingTitle, trigger }: ReportF
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handleButtonClick = () => {
+    console.log('Report button clicked, opening dialog');
+    setIsOpen(true);
+  };
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button variant="outline" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50">
-            <Flag className="w-4 h-4 mr-2" />
-            Report
-          </Button>
-        )}
-      </DialogTrigger>
+    <>
+      {trigger && isValidElement(trigger) ? (
+        cloneElement(trigger as React.ReactElement, {
+          onClick: (e: React.MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            handleButtonClick();
+          }
+        })
+      ) : trigger ? (
+        <div 
+          onClick={handleButtonClick}
+          style={{ cursor: 'pointer', display: 'inline-block' }}
+        >
+          {trigger}
+        </div>
+      ) : (
+        <Button 
+          variant="outline" 
+          size="sm" 
+          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+          onClick={handleButtonClick}
+        >
+          <Flag className="w-4 h-4 mr-2" />
+          Report
+        </Button>
+      )}
+      <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -160,5 +192,6 @@ export default function ReportForm({ listingId, listingTitle, trigger }: ReportF
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }

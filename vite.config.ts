@@ -43,12 +43,20 @@ export default defineConfig({
       output: {
         manualChunks(id: string) {
           if (id.includes('node_modules')) {
-            if (id.includes('react') || id.includes('react-dom')) return 'vendor-react';
+            // Don't split React - keep it with the main bundle to ensure it's always available
+            // UI libraries that depend on React
             if (id.includes('lucide-react') || id.includes('@radix-ui') || id.includes('@headlessui')) return 'vendor-ui';
-            return 'vendor';
+            // Other vendor code (excluding React)
+            if (!id.includes('react') && !id.includes('react-dom')) {
+              return 'vendor';
+            }
           }
         }
       }
+    },
+    commonjsOptions: {
+      include: [/node_modules/],
+      transformMixedEsModules: true
     }
   },
   server: {
