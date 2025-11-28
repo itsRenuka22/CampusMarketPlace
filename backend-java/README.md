@@ -8,16 +8,20 @@ A comprehensive Spring Boot backend for the Campus Marketplace application with 
 - **User Management**: Registration, authentication, profile management
 - **Listing Management**: Create, read, update, delete listings with images
 - **Search & Filtering**: Advanced search with text, category, and price filters
-- **Messaging System**: Real-time communication between users
-- **AI Assistant**: OpenAI-powered shopping assistant
-- **File Upload**: Image upload for listings
+- **Messaging System**: Real-time communication between users via WebSocket
+- **AI Assistant**: Google Gemini-powered shopping assistant with state machine
+- **File Upload**: Image upload for listings with validation
+- **Reporting System**: User reporting of inappropriate listings
+- **Moderation System**: Admin tools for content moderation and user management
 
 ### Technical Features
 - **Spring Boot 3.2.0** with Java 17
 - **JPA/Hibernate** for database operations
-- **PostgreSQL** database
-- **Spring Security** for authentication
-- **OpenAI Integration** for AI assistant
+- **PostgreSQL 16** database
+- **Spring Security** for authentication and authorization
+- **Google Gemini API** integration for AI assistant
+- **WebSocket (STOMP)** for real-time messaging
+- **Flyway** for database migrations
 - **CORS Support** for frontend integration
 - **RESTful API** design
 
@@ -26,8 +30,8 @@ A comprehensive Spring Boot backend for the Campus Marketplace application with 
 ### Prerequisites
 - Java 17 or higher
 - Maven 3.6+
-- PostgreSQL 12+
-- OpenAI API key (optional, for AI features)
+- PostgreSQL 15+ (or use Docker)
+- Google Gemini API key (optional, for AI features)
 
 ### Database Setup
 1. Install PostgreSQL
@@ -39,7 +43,11 @@ A comprehensive Spring Boot backend for the Campus Marketplace application with 
 
 ### Environment Variables
 ```bash
-export OPENAI_API_KEY="your-openai-api-key-here"
+export GEMINI_API_KEY="your-gemini-api-key-here"
+export DATABASE_URL="jdbc:postgresql://localhost:5432/campus_marketplace"
+export DATABASE_USERNAME="postgres"
+export DATABASE_PASSWORD="password"
+export CORS_ALLOWED_ORIGINS="http://localhost:3000,http://localhost:5173"
 ```
 
 ### Running the Application
@@ -84,9 +92,17 @@ java -jar target/campus-marketplace-backend-1.0.0.jar
 - `DELETE /api/listings/{id}` - Delete listing
 - `PUT /api/listings/{id}/sold` - Mark listing as sold
 
-### AI Assistant
-- `POST /api/ai/chat` - Chat with AI assistant
-- `GET /api/ai/search-suggestions` - Get search suggestions
+### AI Chatbot
+- `POST /api/chatbot/chat` - Chat with AI assistant
+- `GET /api/chatbot/health` - Health check endpoint
+
+### Reporting
+- `POST /api/reports/{listingId}` - Submit a report for a listing
+
+### Admin & Moderation
+- `GET /api/admin/moderation/reports` - Get all reports (admin only)
+- `GET /api/admin/moderation/actions` - Get moderation action history (admin only)
+- `POST /api/admin/moderation/action` - Perform moderation action (admin only)
 
 ## 🗄️ Database Schema
 
@@ -132,6 +148,23 @@ java -jar target/campus-marketplace-backend-1.0.0.jar
 - `listing_id` (Foreign Key)
 - `created_at`
 
+### Reports Table
+- `id` (UUID, Primary Key)
+- `listing_id` (Foreign Key)
+- `user_id` (Foreign Key)
+- `reason` (Enum: SPAM, FRAUD, INAPPROPRIATE_CONTENT, OTHER)
+- `description`
+- `status` (Enum: PENDING, RESOLVED, DISMISSED)
+- `created_at`
+
+### Moderation Actions Table
+- `id` (UUID, Primary Key)
+- `report_id` (Foreign Key)
+- `admin_id` (Foreign Key)
+- `action_type` (Enum: DISMISS, WARN, RESOLVE)
+- `notes`
+- `created_at`
+
 ## 🔧 Configuration
 
 ### Application Properties
@@ -150,8 +183,8 @@ spring:
 server:
   port: 8080
 
-openai:
-  api-key: ${OPENAI_API_KEY}
+gemini:
+  api-key: ${GEMINI_API_KEY}
 ```
 
 ### CORS Configuration
@@ -159,25 +192,28 @@ The backend is configured to accept requests from:
 - `http://localhost:3000` (React development server)
 - `http://localhost:5173` (Vite development server)
 
-## 🤖 AI Assistant Integration
+## 🤖 AI Chatbot Integration
 
-The AI assistant uses OpenAI's GPT-3.5-turbo model to provide:
-- Shopping assistance and recommendations
-- Search suggestions
-- General marketplace help
+The AI chatbot uses Google Gemini API with a sophisticated state machine pattern to provide:
+- Natural language shopping assistance and recommendations
+- Context-aware search suggestions
+- 8-state conversation flow (Greeting → Understanding → Gathering → Searching → Presenting → Refining → Assisting → Closing)
+- General marketplace help and guidance
 
 ### Usage
 ```javascript
 // Frontend integration
-const response = await fetch('/api/ai/chat', {
+const response = await fetch('/api/chatbot/chat', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     message: "Help me find textbooks",
-    context: "User is browsing the marketplace"
+    sessionId: "user-session-id"
   })
 });
 ```
+
+For detailed chatbot documentation, see [Chatbot README](src/main/java/com/campusmarketplace/chatbot/README.md).
 
 ## 🔒 Security
 
@@ -185,6 +221,9 @@ const response = await fetch('/api/ai/chat', {
 - **CORS Protection**: Configured for specific origins
 - **Input Validation**: Bean validation on all DTOs
 - **SQL Injection Protection**: JPA/Hibernate parameterized queries
+- **Role-based Access Control**: Admin-only endpoints for moderation
+- **JWT Authentication**: Secure token-based authentication
+- **SJSU Email Verification**: Only @sjsu.edu and @email.sjsu.edu emails allowed
 
 ## 📊 Performance Features
 
@@ -263,6 +302,21 @@ ENTRYPOINT ["java", "-jar", "/app.jar"]
 
 This project is licensed under the MIT License.
 
+## 📊 Reporting & Moderation
+
+The backend includes a comprehensive reporting and moderation system:
+
+### Reporting System
+- Users can report listings with reasons: SPAM, FRAUD, INAPPROPRIATE_CONTENT, OTHER
+- Reports are stored with status tracking (PENDING, RESOLVED, DISMISSED)
+- Integration with moderation workflow
+
+### Moderation System
+- Admin-only endpoints for reviewing reports
+- Moderation actions: DISMISS, WARN, RESOLVE
+- Complete audit trail of all moderation decisions
+- Admin dashboard integration
+
 ## 🆘 Support
 
 For issues and questions:
@@ -270,3 +324,5 @@ For issues and questions:
 2. Review the logs for error details
 3. Ensure all prerequisites are installed
 4. Verify database connectivity
+5. Check that GEMINI_API_KEY is set if using AI features
+6. Verify Docker containers are running if using Docker setup
