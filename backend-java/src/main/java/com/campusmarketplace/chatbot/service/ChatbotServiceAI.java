@@ -227,15 +227,25 @@ public class ChatbotServiceAI {
         // Perform search
         List<Listing> listings = listingSearchService.searchListings(searchParams);
 
-        // If no results, try broader search
+        // If no results, try broader search with semantic fallback
         if (listings.isEmpty() && searchParams.getKeywords() != null && !searchParams.getKeywords().isEmpty()) {
-            // Try without category filter
+            // Try without category filter first
             ExtractedSearchParams broaderParams = ExtractedSearchParams.builder()
                 .keywords(searchParams.getKeywords())
                 .minPrice(searchParams.getMinPrice())
                 .maxPrice(searchParams.getMaxPrice())
+                .condition(searchParams.getCondition())
                 .build();
             listings = listingSearchService.searchListings(broaderParams);
+            
+            // If still no results, try without price filter too
+            if (listings.isEmpty() && searchParams.hasPriceRange()) {
+                ExtractedSearchParams evenBroaderParams = ExtractedSearchParams.builder()
+                    .keywords(searchParams.getKeywords())
+                    .condition(searchParams.getCondition())
+                    .build();
+                listings = listingSearchService.searchListings(evenBroaderParams);
+            }
         }
 
         if (listings.isEmpty()) {
@@ -322,19 +332,49 @@ public class ChatbotServiceAI {
         String refinementType = arguments.has("refinement_type") ?
             arguments.get("refinement_type").asText() : "filter_price";
 
-        // Get previous search context from conversation
-        Map<String, Object> context = conversation.getContextData();
+        // Get previous search context from conversation history
         ExtractedSearchParams.Builder builder = ExtractedSearchParams.builder();
-
-        // Preserve previous search parameters
-        if (context != null) {
-            if (context.containsKey("lastKeywords")) {
-                @SuppressWarnings("unchecked")
-                List<String> keywords = (List<String>) context.get("lastKeywords");
-                builder.keywords(keywords);
-            }
-            if (context.containsKey("lastCategory")) {
-                builder.category((String) context.get("lastCategory"));
+        
+        // Try to extract previous search params from conversation history
+        List<ChatbotMessage> recentMessages = messageRepository.findRecentMessagesBySessionId(
+            conversation.getSessionId(), 10);
+        
+        // Look for previous search parameters in message metadata
+        for (ChatbotMessage msg : recentMessages) {
+            if (msg.getRole() == ChatbotMessage.MessageRole.ASSISTANT && msg.getMetadata() != null) {
+                Map<String, Object> metadata = msg.getMetadata();
+                if (metadata.containsKey("searchMetadata")) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> searchMeta = (Map<String, Object>) metadata.get("searchMetadata");
+                    
+                    // Preserve previous keywords
+                    if (searchMeta.containsKey("keywords")) {
+                        @SuppressWarnings("unchecked")
+                        List<String> keywords = (List<String>) searchMeta.get("keywords");
+                        builder.keywords(keywords);
+                    }
+                    
+                    // Preserve previous category
+                    if (searchMeta.containsKey("category")) {
+                        builder.category((String) searchMeta.get("category"));
+                    }
+                    
+                    // Preserve previous price range if not being overridden
+                    if (!arguments.has("new_max_price") && searchMeta.containsKey("maxPrice")) {
+                        Object maxPriceObj = searchMeta.get("maxPrice");
+                        if (maxPriceObj instanceof Number) {
+                            builder.maxPrice(BigDecimal.valueOf(((Number) maxPriceObj).doubleValue()));
+                        }
+                    }
+                    if (!arguments.has("new_min_price") && searchMeta.containsKey("minPrice")) {
+                        Object minPriceObj = searchMeta.get("minPrice");
+                        if (minPriceObj instanceof Number) {
+                            builder.minPrice(BigDecimal.valueOf(((Number) minPriceObj).doubleValue()));
+                        }
+                    }
+                    
+                    break; // Use the most recent search
+                }
             }
         }
 
@@ -348,7 +388,17 @@ public class ChatbotServiceAI {
                 if (arguments.has("new_min_price")) {
                     builder.minPrice(BigDecimal.valueOf(arguments.get("new_min_price").asDouble()));
                 }
-                message = "Here are the results with your price filter applied:";
+                String priceFilter = "";
+                if (builder.build().getMinPrice() != null && builder.build().getMaxPrice() != null) {
+                    priceFilter = String.format(" between $%.0f and $%.0f", 
+                        builder.build().getMinPrice().doubleValue(), 
+                        builder.build().getMaxPrice().doubleValue());
+                } else if (builder.build().getMaxPrice() != null) {
+                    priceFilter = String.format(" under $%.0f", builder.build().getMaxPrice().doubleValue());
+                } else if (builder.build().getMinPrice() != null) {
+                    priceFilter = String.format(" over $%.0f", builder.build().getMinPrice().doubleValue());
+                }
+                message = "Here are the results" + priceFilter + ":";
                 break;
             case "filter_condition":
                 if (arguments.has("new_condition")) {
@@ -356,10 +406,25 @@ public class ChatbotServiceAI {
                 }
                 message = "Here are items in the condition you specified:";
                 break;
+            case "filter_category":
+                if (arguments.has("new_category")) {
+                    builder.category(arguments.get("new_category").asText());
+                }
+                message = "Here are items in the selected category:";
+                break;
+            case "sort_results":
+                // Sorting is handled separately, but we can still refine
+                message = "Here are the sorted results:";
+                break;
             case "narrow_keywords":
                 if (arguments.has("additional_keywords") && arguments.get("additional_keywords").isArray()) {
                     List<String> additionalKeywords = new ArrayList<>();
                     arguments.get("additional_keywords").forEach(node -> additionalKeywords.add(node.asText()));
+                    // Merge with existing keywords if any
+                    List<String> existingKeywords = builder.build().getKeywords();
+                    if (existingKeywords != null && !existingKeywords.isEmpty()) {
+                        additionalKeywords.addAll(existingKeywords);
+                    }
                     builder.keywords(additionalKeywords);
                 }
                 message = "Here are more specific results:";
@@ -546,28 +611,61 @@ public class ChatbotServiceAI {
             suggestions.add("Show me more results");
         }
 
+        // Price-related suggestions
         if (params.getMaxPrice() != null) {
             double newMax = params.getMaxPrice().doubleValue() * 1.5;
-            suggestions.add(String.format("Increase budget to $%.0f", newMax));
+            suggestions.add(String.format("Show items up to $%.0f", newMax));
+        } else if (resultCount == 0) {
+            suggestions.add("Remove price filters");
         }
 
+        if (params.getMinPrice() != null && resultCount == 0) {
+            suggestions.add("Lower the minimum price");
+        }
+
+        // Category-related suggestions
         if (params.getCategory() != null) {
             suggestions.add("Search in other categories");
-        }
-
-        // Add category-specific suggestions
-        if (params.getCategory() != null) {
-            switch (params.getCategory()) {
-                case "TEXTBOOKS":
+            
+            // Category-specific suggestions
+            switch (params.getCategory().toLowerCase()) {
+                case "textbooks":
                     suggestions.add("Show me newer editions");
+                    suggestions.add("Browse electronics");
                     break;
-                case "GADGETS":
+                case "electronics":
                     suggestions.add("Show accessories");
+                    suggestions.add("Browse textbooks");
                     break;
-                case "ESSENTIALS":
+                case "furniture":
+                    suggestions.add("Show cheaper options");
+                    suggestions.add("Browse clothing");
+                    break;
+                case "clothing":
+                    suggestions.add("Show different sizes");
+                    suggestions.add("Browse entertainment");
+                    break;
+                case "entertainment":
+                    suggestions.add("Show games");
+                    suggestions.add("Browse sports");
+                    break;
+                case "sports":
+                    suggestions.add("Show outdoor gear");
                     suggestions.add("Browse furniture");
                     break;
             }
+        } else if (resultCount == 0) {
+            suggestions.add("Try a specific category");
+        }
+
+        // Condition-related suggestions
+        if (params.getCondition() != null && resultCount == 0) {
+            suggestions.add("Try different conditions");
+        }
+
+        // General suggestions
+        if (resultCount == 0) {
+            suggestions.add("Show all available items");
         }
 
         suggestions.add("Start a new search");
