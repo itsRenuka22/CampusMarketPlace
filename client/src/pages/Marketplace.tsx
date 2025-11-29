@@ -1,7 +1,6 @@
 import Navigation from "@/components/Navigation";
 import MarketplaceSidebar from "@/components/MarketplaceSidebar";
 import ListingCard from "@/components/ListingCard";
-import AIAssistant from "@/components/AIAssistant";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Search, X } from "lucide-react";
@@ -204,8 +203,6 @@ export default function Marketplace() {
         </div>
         </main>
       </div>
-
-      <AIAssistant />
     </div>
   );
 }

@@ -59,10 +59,11 @@ export function ChatbotInput({
           maxLength={maxLength}
           rows={1}
           className={cn(
-            'w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg',
-            'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent',
+            'w-full px-4 py-3 pr-12 border border-input rounded-lg',
+            'focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent',
             'resize-none overflow-hidden',
-            'placeholder-gray-500',
+            'bg-background text-foreground',
+            'placeholder:text-muted-foreground',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
           style={{ minHeight: '48px', maxHeight: '120px' }}
@@ -76,8 +77,8 @@ export function ChatbotInput({
             'w-8 h-8 rounded-lg flex items-center justify-center',
             'transition-colors duration-200',
             message.trim() && !disabled
-              ? 'bg-blue-600 text-white hover:bg-blue-700'
-              : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+              ? 'bg-primary text-primary-foreground hover-elevate active-elevate-2'
+              : 'bg-muted text-muted-foreground cursor-not-allowed'
           )}
         >
           {disabled ? (
@@ -89,14 +90,14 @@ export function ChatbotInput({
       </div>
       
       {/* Character counter and hints */}
-      <div className="flex justify-between items-center text-xs text-gray-400">
+      <div className="flex justify-between items-center text-xs text-muted-foreground">
         <span>
           Enter to send
         </span>
         {isNearLimit && (
           <span className={cn(
-            'text-orange-500',
-            remainingChars < 0 && 'text-red-500'
+            'text-destructive/80',
+            remainingChars < 0 && 'text-destructive'
           )}>
             {remainingChars}
           </span>

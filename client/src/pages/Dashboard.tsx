@@ -11,7 +11,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Upload, X, Edit, CheckCircle, RotateCcw } from "lucide-react";
 import { useState, useEffect } from "react";
 import ListingCard from "@/components/ListingCard";
-import AIAssistant from "@/components/AIAssistant";
 import { toast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 import { apiService, Listing } from "@/services/api";
@@ -1087,7 +1086,6 @@ export default function Dashboard() {
           </Tabs>
         </div>
       </main>
-          <AIAssistant />
           <Toaster />
           
           {/* Delete Confirmation Dialog */}

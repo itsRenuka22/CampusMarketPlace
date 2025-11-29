@@ -7,7 +7,6 @@ import { MessageSquare, Flag, Share2, Eye, MapPin, Calendar, ShieldCheck, CheckC
 import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
-import AIAssistant from "@/components/AIAssistant";
 import ReportForm from "@/components/ReportForm";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
@@ -474,7 +473,6 @@ export default function ListingDetail() {
           </div>
         </div>
       </main>
-      <AIAssistant />
     </div>
   );
 }
