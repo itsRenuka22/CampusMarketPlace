@@ -57,8 +57,12 @@ export default function Navigation() {
                   </Link>
                 )}
                 <div className="flex items-center gap-2 pl-4 border-l border-border">
-                  <User className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm text-muted-foreground">{user?.fullName}</span>
+                  <Link href={`/profile/${user?.id}`}>
+                    <div className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity px-2 py-1 rounded-md">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">{user?.fullName}</span>
+                    </div>
+                  </Link>
                   <Button variant="ghost" size="sm" onClick={logout} data-testid="button-logout">
                     <LogOut className="w-4 h-4" />
                   </Button>
@@ -112,10 +116,12 @@ export default function Navigation() {
                   </Link>
                 )}
                 <div className="pt-4 border-t border-border">
-                  <div className="flex items-center gap-2 mb-2">
-                    <User className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">{user?.fullName}</span>
-                  </div>
+                  <Link href={`/profile/${user?.id}`}>
+                    <div className="flex items-center gap-2 mb-2 cursor-pointer hover:opacity-80 transition-opacity px-2 py-1 rounded-md">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">{user?.fullName}</span>
+                    </div>
+                  </Link>
                   <Button variant="ghost" className="w-full justify-start" onClick={logout} data-testid="button-logout-mobile">
                     <LogOut className="w-4 h-4 mr-2" />
                     Logout
