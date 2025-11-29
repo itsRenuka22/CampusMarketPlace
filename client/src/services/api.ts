@@ -355,6 +355,10 @@ class ApiService {
     return this.request<Listing[]>(`/admin/listings/recent?limit=${limit}`);
   }
 
+  async getAllListingsForAdmin(page: number = 0, size: number = 50): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
+    return this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/admin/listings/all?page=${page}&size=${size}`);
+  }
+
   async updateListing(id: string, listingData: Partial<Listing>): Promise<Listing> {
     return this.request<Listing>(`/listings/${id}`, {
       method: 'PUT',

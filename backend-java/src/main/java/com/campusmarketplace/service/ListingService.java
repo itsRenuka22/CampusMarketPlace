@@ -110,6 +110,14 @@ public class ListingService {
     }
 
     /**
+     * Get all listings for admin - includes ACTIVE, SOLD, DRAFT, and DELETED
+     */
+    public Page<ListingDto> getAllListingsForAdmin(Pageable pageable) {
+        return listingRepository.findAllByOrderByCreatedAtDesc(pageable)
+                .map(this::convertToDto);
+    }
+
+    /**
      * Return the most recent listings up to the specified limit (latest first).
      */
     public List<ListingDto> getRecentListings(int limit) {
