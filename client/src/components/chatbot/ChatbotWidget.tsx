@@ -65,7 +65,7 @@ export function ChatbotWidget({ className }: ChatbotWidgetProps) {
         )}>
           {/* Mobile overlay */}
           <div 
-            className="fixed inset-0 bg-black bg-opacity-50 md:hidden"
+            className="fixed inset-0 bg-black/50 md:hidden"
             onClick={handleClose}
           />
           
@@ -85,7 +85,7 @@ export function ChatbotWidget({ className }: ChatbotWidgetProps) {
                 // Mobile: full screen
                 'md:h-[600px]',
                 // Desktop: shadow and border
-                'md:shadow-xl md:border md:border-gray-200'
+                'md:shadow-xl md:border md:border-card-border'
               )}
             />
           </div>

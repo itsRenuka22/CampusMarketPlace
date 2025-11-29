@@ -21,8 +21,8 @@ export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: C
       <div className={cn(
         'max-w-[85%] rounded-lg px-4 py-3',
         isUser
-          ? 'bg-blue-600 text-white shadow-md'
-          : 'bg-white text-gray-900 shadow-sm border border-gray-200'
+          ? 'bg-primary text-primary-foreground shadow-md'
+          : 'bg-card text-card-foreground shadow-sm border border-card-border'
       )}>
         {/* Message content */}
         <div className="whitespace-pre-wrap break-words text-sm">
@@ -44,8 +44,8 @@ export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: C
 
         {/* Search metadata */}
         {isAssistant && message.searchMetadata && message.searchMetadata.totalResults > 0 && (
-          <div className="mt-2 pt-2 border-t border-gray-100">
-            <p className="text-xs text-gray-500">
+          <div className="mt-2 pt-2 border-t border-card-border">
+            <p className="text-xs text-muted-foreground">
               Found {message.searchMetadata.totalResults} result{message.searchMetadata.totalResults !== 1 ? 's' : ''}
               {message.searchMetadata.category && ` in ${message.searchMetadata.category.toLowerCase()}`}
             </p>
@@ -58,7 +58,7 @@ export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: C
             {message.suggestions.map((suggestion, index) => (
               <button
                 key={index}
-                className="px-3 py-1.5 bg-blue-50 text-blue-700 text-xs rounded-full hover:bg-blue-100 transition-colors border border-blue-200"
+                className="px-3 py-1.5 bg-accent text-accent-foreground text-xs rounded-full hover:bg-accent/80 transition-colors border border-accent-border hover-elevate"
                 onClick={() => onSuggestionClick?.(suggestion)}
               >
                 {suggestion}
@@ -70,7 +70,7 @@ export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: C
         {/* Timestamp */}
         <div className={cn(
           'text-xs mt-2',
-          isUser ? 'text-blue-100' : 'text-gray-400'
+          isUser ? 'text-primary-foreground/70' : 'text-muted-foreground'
         )}>
           {message.timestamp.toLocaleTimeString([], {
             hour: '2-digit',

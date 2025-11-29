@@ -59,15 +59,15 @@ export function ListingResultCard({
     <div
       onClick={handleClick}
       className={cn(
-        'border border-gray-200 rounded-lg p-3 cursor-pointer',
+        'border border-card-border rounded-lg p-3 cursor-pointer',
         'hover:shadow-md transition-shadow duration-200',
-        'bg-white',
+        'bg-card hover-elevate',
         className
       )}
     >
       <div className="flex gap-3">
         {/* Image */}
-        <div className="w-16 h-16 bg-gray-100 rounded-lg flex-shrink-0 overflow-hidden">
+        <div className="w-16 h-16 bg-muted rounded-lg flex-shrink-0 overflow-hidden">
           {listing.imageUrl ? (
             <img
               src={listing.imageUrl}
@@ -75,7 +75,7 @@ export function ListingResultCard({
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-gray-400">
+            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
@@ -86,15 +86,15 @@ export function ListingResultCard({
         {/* Content */}
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between">
-            <h3 className="font-medium text-gray-900 truncate">
+            <h3 className="font-medium text-card-foreground truncate">
               {listing.title}
             </h3>
-            <span className="text-lg font-semibold text-gray-900 ml-2">
+            <span className="text-lg font-semibold text-card-foreground ml-2">
               {formatPrice(listing.price)}
             </span>
           </div>
           
-          <p className="text-sm text-gray-600 mt-1 line-clamp-2">
+          <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
             {listing.description}
           </p>
           
@@ -106,17 +106,17 @@ export function ListingResultCard({
               {listing.condition.replace('_', ' ')}
             </span>
             
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               {listing.category}
             </span>
           </div>
           
           <div className="flex items-center gap-2 mt-2">
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-muted-foreground">
               by {listing.seller.fullName}
             </span>
             {listing.seller.isVerified && (
-              <span className="text-xs text-blue-600 font-medium">
+              <span className="text-xs text-primary font-medium">
                 ✓ Verified
               </span>
             )}

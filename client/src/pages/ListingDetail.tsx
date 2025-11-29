@@ -3,11 +3,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { MessageSquare, Flag, Share2, Eye, MapPin, Calendar, ShieldCheck } from "lucide-react";
+import { MessageSquare, Flag, Share2, Eye, MapPin, Calendar, ShieldCheck, CheckCircle, Edit, RotateCcw } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
-import AIAssistant from "@/components/AIAssistant";
 import ReportForm from "@/components/ReportForm";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
@@ -171,6 +170,57 @@ export default function ListingDetail() {
     return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
   };
 
+  // Check if current user is the seller
+  const isMyListing = listing?.seller?.id === user?.id;
+
+  // Handle mark as sold
+  const handleMarkAsSold = async () => {
+    if (!listing) return;
+
+    try {
+      await apiService.markAsSold(listing.id);
+      toast({
+        title: "Success!",
+        description: "Listing marked as sold",
+      });
+      
+      // Refresh listing data
+      const listingData = await apiService.getListingById(listing.id);
+      setListing(listingData);
+    } catch (error) {
+      console.error('Failed to mark listing as sold:', error);
+      toast({
+        title: "Error",
+        description: "Failed to mark listing as sold. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle mark as active
+  const handleMarkAsActive = async () => {
+    if (!listing) return;
+
+    try {
+      await apiService.markAsActive(listing.id);
+      toast({
+        title: "Success!",
+        description: "Listing marked as active",
+      });
+      
+      // Refresh listing data
+      const listingData = await apiService.getListingById(listing.id);
+      setListing(listingData);
+    } catch (error) {
+      console.error('Failed to mark listing as active:', error);
+      toast({
+        title: "Error",
+        description: "Failed to mark listing as active. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
   // Loading state
   if (isLoading) {
     return (
@@ -328,31 +378,71 @@ export default function ListingDetail() {
               </div>
 
               <div className="space-y-3">
-                <Button 
-                  className="w-full" 
-                  size="lg" 
-                  onClick={handleChatWithSeller}
-                  data-testid="button-chat"
-                >
-                  <MessageSquare className="mr-2 w-5 h-5" />
-                  Chat with Seller
-                </Button>
-                <div className="grid grid-cols-2 gap-3">
-                  <ReportForm 
-                    listingId={listing.id} 
-                    listingTitle={listing.title}
-                    trigger={
-                      <Button variant="outline" data-testid="button-report">
-                        <Flag className="mr-2 w-4 h-4" />
-                        Report
+                {isMyListing ? (
+                  <>
+                    {listing.status === "ACTIVE" ? (
+                      <Button 
+                        className="w-full" 
+                        size="lg" 
+                        onClick={handleMarkAsSold}
+                        data-testid="button-mark-sold"
+                        variant="outline"
+                      >
+                        <CheckCircle className="mr-2 w-5 h-5" />
+                        Mark as Sold
                       </Button>
-                    }
-                  />
-                  <Button variant="outline" data-testid="button-share">
-                    <Share2 className="mr-2 w-4 h-4" />
-                    Share
-                  </Button>
-                </div>
+                    ) : (
+                      <Button 
+                        className="w-full" 
+                        size="lg" 
+                        onClick={handleMarkAsActive}
+                        data-testid="button-mark-active"
+                        variant="outline"
+                      >
+                        <RotateCcw className="mr-2 w-5 h-5" />
+                        Mark as Active
+                      </Button>
+                    )}
+                    <Button 
+                      className="w-full" 
+                      size="lg" 
+                      onClick={() => setLocation(`/dashboard?edit=${listing.id}`)}
+                      data-testid="button-edit-listing"
+                      variant="outline"
+                    >
+                      <Edit className="mr-2 w-5 h-5" />
+                      Edit Listing
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Button 
+                      className="w-full" 
+                      size="lg" 
+                      onClick={handleChatWithSeller}
+                      data-testid="button-chat"
+                    >
+                      <MessageSquare className="mr-2 w-5 h-5" />
+                      Chat with Seller
+                    </Button>
+                    <div className="grid grid-cols-2 gap-3">
+                      <ReportForm 
+                        listingId={listing.id} 
+                        listingTitle={listing.title}
+                        trigger={
+                          <Button variant="outline" data-testid="button-report">
+                            <Flag className="mr-2 w-4 h-4" />
+                            Report
+                          </Button>
+                        }
+                      />
+                      <Button variant="outline" data-testid="button-share">
+                        <Share2 className="mr-2 w-4 h-4" />
+                        Share
+                      </Button>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -383,7 +473,6 @@ export default function ListingDetail() {
           </div>
         </div>
       </main>
-      <AIAssistant />
     </div>
   );
 }

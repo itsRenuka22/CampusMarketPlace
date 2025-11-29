@@ -318,8 +318,8 @@ class ApiService {
     return this.request<Listing>(`/listings/${id}`);
   }
 
-  async getAllListings(page: number = 0, size: number = 20): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
-    return await this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/listings?page=${page}&size=${size}`);
+  async getAllListings(page: number = 0, size: number = 20, includeSold: boolean = false): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
+    return await this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/listings?page=${page}&size=${size}&includeSold=${includeSold}`);
   }
 
   async getListingsBySeller(sellerId: string, page: number = 0, size: number = 20): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
@@ -384,36 +384,12 @@ class ApiService {
     });
   }
 
-  // AI Assistant API
-  async chatWithAI(message: string, context?: string): Promise<{ response: string }> {
-    try {
-      return await this.request<{ response: string }>('/ai/chat', {
-        method: 'POST',
-        body: JSON.stringify({ message, context }),
-      });
-    } catch (error) {
-      console.warn('Using mock AI response');
-      // Simple mock responses based on keywords
-      const lowerMessage = message.toLowerCase();
-      let response = "I'm here to help you with your campus marketplace needs! ";
-      
-      if (lowerMessage.includes('textbook') || lowerMessage.includes('book')) {
-        response += "I can help you find textbooks. Try searching in the Textbooks category or use keywords like 'calculus', 'chemistry', or 'physics'.";
-      } else if (lowerMessage.includes('laptop') || lowerMessage.includes('computer') || lowerMessage.includes('electronics')) {
-        response += "For electronics like laptops and computers, check the Electronics category. Make sure to verify the condition before purchasing.";
-      } else if (lowerMessage.includes('furniture') || lowerMessage.includes('desk') || lowerMessage.includes('chair')) {
-        response += "Furniture items are great for dorm rooms! Look in the Furniture category for desks, chairs, and storage solutions.";
-      } else if (lowerMessage.includes('clothing') || lowerMessage.includes('jacket') || lowerMessage.includes('shirt')) {
-        response += "Clothing items are available in the Clothing category. Check the size and condition before buying.";
-      } else if (lowerMessage.includes('search') || lowerMessage.includes('find')) {
-        response += "Use the search bar at the top to find specific items. You can also filter by category using the sidebar.";
-      } else {
-        response += "You can browse listings by category, use the search function, or ask me about specific items you're looking for.";
-      }
-      
-      return { response };
-    }
+  async markAsActive(id: string): Promise<Listing> {
+    return this.request<Listing>(`/listings/${id}/active`, {
+      method: 'PUT',
+    });
   }
+
 
   async getSearchSuggestions(query: string): Promise<{ suggestions: string }> {
     return this.request<{ suggestions: string }>(`/ai/search-suggestions?query=${encodeURIComponent(query)}`);
