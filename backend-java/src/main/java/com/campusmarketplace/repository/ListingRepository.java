@@ -48,4 +48,8 @@ public interface ListingRepository extends JpaRepository<Listing, String> {
 
     // Count helper for stats
     long countByStatus(Listing.ListingStatus status);
+    
+    // Get all listings excluding DELETED, ordered by createdAt
+    @Query("SELECT l FROM Listing l WHERE l.status != 'DELETED' ORDER BY l.createdAt DESC")
+    Page<Listing> findAllExcludingDeletedOrderByCreatedAtDesc(Pageable pageable);
 }

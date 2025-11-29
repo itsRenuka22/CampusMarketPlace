@@ -77,9 +77,14 @@ public class ListingService {
                 .map(this::convertToDto);
     }
     
-    public Page<ListingDto> getAllListings(Pageable pageable) {
-        return listingRepository.findByStatusOrderByCreatedAtDesc(Listing.ListingStatus.ACTIVE, pageable)
-                .map(this::convertToDto);
+    public Page<ListingDto> getAllListings(Pageable pageable, boolean includeSold) {
+        if (includeSold) {
+            return listingRepository.findAllExcludingDeletedOrderByCreatedAtDesc(pageable)
+                    .map(this::convertToDto);
+        } else {
+            return listingRepository.findByStatusOrderByCreatedAtDesc(Listing.ListingStatus.ACTIVE, pageable)
+                    .map(this::convertToDto);
+        }
     }
     
     public Page<ListingDto> getListingsBySeller(String sellerId, Pageable pageable) {
@@ -174,6 +179,19 @@ public class ListingService {
         }
         
         listing.setStatus(Listing.ListingStatus.SOLD);
+        Listing savedListing = listingRepository.save(listing);
+        return convertToDto(savedListing);
+    }
+    
+    public ListingDto markAsActive(String id, String userId) {
+        Listing listing = listingRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Listing not found"));
+        
+        if (!listing.getSeller().getId().equals(userId)) {
+            throw new RuntimeException("Not authorized to mark this listing as active");
+        }
+        
+        listing.setStatus(Listing.ListingStatus.ACTIVE);
         Listing savedListing = listingRepository.save(listing);
         return convertToDto(savedListing);
     }

@@ -123,9 +123,10 @@ public class ListingController {
     @GetMapping
     public ResponseEntity<Page<ListingDto>> getAllListings(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "false") boolean includeSold) {
         Pageable pageable = PageRequest.of(page, size);
-        Page<ListingDto> listings = listingService.getAllListings(pageable);
+        Page<ListingDto> listings = listingService.getAllListings(pageable, includeSold);
         return ResponseEntity.ok(listings);
     }
     
@@ -218,6 +219,17 @@ public class ListingController {
         try {
             String userId = authentication.getName();
             ListingDto updatedListing = listingService.markAsSold(id, userId);
+            return ResponseEntity.ok(updatedListing);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+    
+    @PutMapping("/{id}/active")
+    public ResponseEntity<?> markAsActive(@PathVariable String id, Authentication authentication) {
+        try {
+            String userId = authentication.getName();
+            ListingDto updatedListing = listingService.markAsActive(id, userId);
             return ResponseEntity.ok(updatedListing);
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());

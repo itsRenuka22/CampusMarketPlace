@@ -318,8 +318,8 @@ class ApiService {
     return this.request<Listing>(`/listings/${id}`);
   }
 
-  async getAllListings(page: number = 0, size: number = 20): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
-    return await this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/listings?page=${page}&size=${size}`);
+  async getAllListings(page: number = 0, size: number = 20, includeSold: boolean = false): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
+    return await this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/listings?page=${page}&size=${size}&includeSold=${includeSold}`);
   }
 
   async getListingsBySeller(sellerId: string, page: number = 0, size: number = 20): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
@@ -376,6 +376,12 @@ class ApiService {
 
   async markAsSold(id: string): Promise<Listing> {
     return this.request<Listing>(`/listings/${id}/sold`, {
+      method: 'PUT',
+    });
+  }
+
+  async markAsActive(id: string): Promise<Listing> {
+    return this.request<Listing>(`/listings/${id}/active`, {
       method: 'PUT',
     });
   }

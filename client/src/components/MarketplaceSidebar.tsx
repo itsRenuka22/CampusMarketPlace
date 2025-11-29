@@ -21,8 +21,8 @@ interface MarketplaceSidebarProps {
   selectedCategory?: string | null;
   onSortChange?: (sortBy: string) => void;
   sortBy?: string;
-  onHideSoldChange?: (hideSold: boolean) => void;
-  hideSold?: boolean;
+  onShowSoldChange?: (showSold: boolean) => void;
+  showSold?: boolean;
   onShowFreeOnlyChange?: (showFreeOnly: boolean) => void;
   showFreeOnly?: boolean;
   onPriceRangeChange?: (minPrice: number | null, maxPrice: number | null) => void;
@@ -35,8 +35,8 @@ export default function MarketplaceSidebar({
   selectedCategory, 
   onSortChange, 
   sortBy, 
-  onHideSoldChange, 
-  hideSold,
+  onShowSoldChange, 
+  showSold,
   onShowFreeOnlyChange,
   showFreeOnly,
   onPriceRangeChange,
@@ -109,12 +109,12 @@ export default function MarketplaceSidebar({
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <Label htmlFor="hide-sold" data-testid="label-hide-sold">Hide sold items</Label>
+          <Label htmlFor="show-sold" data-testid="label-show-sold">Show sold items</Label>
           <Switch
-            id="hide-sold"
-            checked={hideSold || false}
-            onCheckedChange={onHideSoldChange}
-            data-testid="switch-hide-sold"
+            id="show-sold"
+            checked={showSold !== undefined ? showSold : true}
+            onCheckedChange={onShowSoldChange}
+            data-testid="switch-show-sold"
           />
         </div>
 

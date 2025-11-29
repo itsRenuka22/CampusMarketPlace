@@ -11,7 +11,7 @@ import { apiService, Listing } from "@/services/api";
 export default function Marketplace() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<string>("newest");
-  const [hideSold, setHideSold] = useState(false);
+  const [showSold, setShowSold] = useState(true);
   const [showFreeOnly, setShowFreeOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [minPrice, setMinPrice] = useState<number | null>(null);
@@ -47,7 +47,7 @@ export default function Marketplace() {
     const fetchListings = async () => {
       try {
         setIsLoading(true);
-        const fetchedListings = await apiService.getAllListings();
+        const fetchedListings = await apiService.getAllListings(0, 100, showSold);
         console.log('Fetched listings from API:', fetchedListings);
         // API returns {content: [], totalElements: number, ...} so we need to extract content
         const listingsArray = fetchedListings.content || fetchedListings;
@@ -61,7 +61,7 @@ export default function Marketplace() {
     };
 
     fetchListings();
-  }, []);
+  }, [showSold]);
 
   const sortedListings = useMemo(() => {
     // Ensure listings is an array before spreading
@@ -84,10 +84,7 @@ export default function Marketplace() {
       );
     }
 
-    // Filter out sold items if hideSold is true
-    if (hideSold) {
-      filtered = filtered.filter(listing => listing.status === "ACTIVE");
-    }
+    // Note: Sold items filtering is now handled by the backend API based on showSold state
 
     // Filter for free items only if showFreeOnly is true
     if (showFreeOnly) {
@@ -120,7 +117,7 @@ export default function Marketplace() {
     });
 
     return filtered;
-  }, [listings, selectedCategory, sortBy, hideSold, showFreeOnly, searchQuery, minPrice, maxPrice]);
+  }, [listings, selectedCategory, sortBy, showSold, showFreeOnly, searchQuery, minPrice, maxPrice]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -133,8 +130,8 @@ export default function Marketplace() {
             selectedCategory={selectedCategory}
             onSortChange={setSortBy}
             sortBy={sortBy}
-            onHideSoldChange={setHideSold}
-            hideSold={hideSold}
+            onShowSoldChange={setShowSold}
+            showSold={showSold}
             onShowFreeOnlyChange={setShowFreeOnly}
             showFreeOnly={showFreeOnly}
             onPriceRangeChange={handlePriceRangeChange}

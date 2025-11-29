@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Upload, X } from "lucide-react";
+import { Upload, X, Edit, CheckCircle, RotateCcw } from "lucide-react";
 import { useState, useEffect } from "react";
 import ListingCard from "@/components/ListingCard";
 import AIAssistant from "@/components/AIAssistant";
@@ -17,6 +17,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import DashboardStats from '@/components/DashboardStats';
+import { Switch } from "@/components/ui/switch";
 
 export default function Dashboard() {
   const [uploadedImages, setUploadedImages] = useState<File[]>([]);
@@ -35,6 +36,8 @@ export default function Dashboard() {
 
   const [myListings, setMyListings] = useState<any[]>([]);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [showSold, setShowSold] = useState(true);
 
   // Debug user data
   console.log('Dashboard - Current user:', user);
@@ -58,6 +61,7 @@ export default function Dashboard() {
       return url;
     });
   };
+
 
 
   // Load user's listings from API or localStorage
@@ -105,6 +109,33 @@ export default function Dashboard() {
         
         console.log('Formatted user listings:', formattedListings);
         setMyListings(formattedListings);
+        
+        // Check for edit parameter after listings are loaded
+        const params = new URLSearchParams(window.location.search);
+        const editId = params.get('edit');
+        if (editId && formattedListings.length > 0) {
+          const listingToEdit = formattedListings.find((l: any) => l.id === editId);
+          if (listingToEdit) {
+            // Set edit mode
+            setEditingListingId(listingToEdit.id);
+            setTitle(listingToEdit.title);
+            setPrice(listingToEdit.price.toString());
+            setCategory(listingToEdit.category);
+            setCondition(listingToEdit.condition);
+            setDescription(listingToEdit.description);
+            setLocation(listingToEdit.location);
+            if (listingToEdit.imageUrls && listingToEdit.imageUrls.length > 0) {
+              setImagePreviews(listingToEdit.imageUrls);
+              setUploadedImages([]);
+            } else {
+              setImagePreviews([]);
+              setUploadedImages([]);
+            }
+            setActiveTab("create");
+            // Clean the URL
+            window.history.replaceState({}, '', '/dashboard');
+          }
+        }
       } catch (error) {
         console.error('Failed to fetch user listings from API:', error);
         setMyListings([]);
@@ -154,7 +185,8 @@ export default function Dashboard() {
       newErrors.location = "Location is required";
     }
 
-    if (uploadedImages.length === 0) {
+    // Only require images for new listings, not when editing
+    if (!editingListingId && uploadedImages.length === 0 && imagePreviews.length === 0) {
       newErrors.images = "At least one photo is required";
     }
 
@@ -267,15 +299,7 @@ export default function Dashboard() {
       }
 
       // Reset form
-      setTitle("");
-      setPrice("");
-      setCategory("");
-      setCondition("good");
-      setDescription("");
-      setLocation("");
-      setUploadedImages([]);
-      setImagePreviews([]);
-      setErrors({});
+      handleCancelEdit();
 
              // Refresh the listings to show the new one
              const loadUserListings = async () => {
@@ -415,6 +439,252 @@ export default function Dashboard() {
     }
   };
 
+  const handleEditListing = (listing: any) => {
+    setEditingListingId(listing.id);
+    setTitle(listing.title);
+    setPrice(listing.price.toString());
+    setCategory(listing.category);
+    setCondition(listing.condition);
+    setDescription(listing.description);
+    setLocation(listing.location);
+    // Set existing images as previews
+    if (listing.imageUrls && listing.imageUrls.length > 0) {
+      setImagePreviews(listing.imageUrls);
+      setUploadedImages([]); // Clear uploaded files since we're using existing images
+    } else {
+      setImagePreviews([]);
+      setUploadedImages([]);
+    }
+    setActiveTab("create");
+  };
+
+  const handleCancelEdit = () => {
+    setEditingListingId(null);
+    setTitle("");
+    setPrice("");
+    setCategory("");
+    setCondition("good");
+    setDescription("");
+    setLocation("");
+    setUploadedImages([]);
+    setImagePreviews([]);
+    setErrors({});
+  };
+
+  const handleUpdateListing = async () => {
+    if (!validateForm()) {
+      toast({
+        title: "Validation Error",
+        description: "Please fix the errors before submitting",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!editingListingId) return;
+
+    setIsSubmitting(true);
+    
+    try {
+      const listingData = {
+        title: title.trim(),
+        description: description.trim(),
+        price: parseFloat(price),
+        category: category,
+        condition: condition,
+        location: location,
+      };
+
+      await apiService.updateListing(editingListingId, listingData);
+      
+      toast({
+        title: "Success!",
+        description: "Listing updated successfully",
+      });
+
+      // Reset form
+      handleCancelEdit();
+
+      // Refresh listings
+      const loadUserListings = async () => {
+        try {
+          if (!user?.id) {
+            setMyListings([]);
+            return;
+          }
+
+          const userListingsResponse = await apiService.getListingsBySeller(user.id);
+          const userListings = userListingsResponse.content || userListingsResponse;
+          
+          const formattedListings = userListings
+            .filter((listing: any) => listing.status !== "DELETED")
+            .map((listing: any) => {
+              const convertedImageUrls = convertImageUrls(listing.imageUrls);
+              return {
+                id: listing.id,
+                title: listing.title,
+                description: listing.description,
+                price: listing.price,
+                category: listing.category,
+                condition: listing.condition,
+                location: listing.location,
+                image: convertedImageUrls[0] || listing.image,
+                imageUrls: convertedImageUrls,
+                seller: { 
+                  name: "You"
+                },
+                status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
+                postedTime: getTimeAgo(listing.createdAt),
+                createdAt: listing.createdAt,
+                updatedAt: listing.updatedAt
+              };
+            });
+          
+          setMyListings(formattedListings);
+        } catch (error) {
+          console.error('Failed to fetch user listings after update:', error);
+        }
+      };
+
+      await loadUserListings();
+      setActiveTab("my-listings");
+    } catch (error) {
+      console.error('Failed to update listing:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update listing. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleMarkAsSold = async (listingId: string) => {
+    try {
+      await apiService.markAsSold(listingId);
+      toast({
+        title: "Success!",
+        description: "Listing marked as sold",
+      });
+      
+      // Refresh listings
+      const loadUserListings = async () => {
+        try {
+          if (!user?.id) {
+            setMyListings([]);
+            return;
+          }
+
+          const userListingsResponse = await apiService.getListingsBySeller(user.id);
+          const userListings = userListingsResponse.content || userListingsResponse;
+          
+          const formattedListings = userListings
+            .filter((listing: any) => listing.status !== "DELETED")
+            .map((listing: any) => {
+              const convertedImageUrls = convertImageUrls(listing.imageUrls);
+              return {
+                id: listing.id,
+                title: listing.title,
+                description: listing.description,
+                price: listing.price,
+                category: listing.category,
+                condition: listing.condition,
+                location: listing.location,
+                image: convertedImageUrls[0] || listing.image,
+                imageUrls: convertedImageUrls,
+                seller: { 
+                  name: "You"
+                },
+                status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
+                postedTime: getTimeAgo(listing.createdAt),
+                createdAt: listing.createdAt,
+                updatedAt: listing.updatedAt
+              };
+            });
+          
+          setMyListings(formattedListings);
+        } catch (error) {
+          console.error('Failed to fetch user listings after mark as sold:', error);
+        }
+      };
+
+      loadUserListings();
+    } catch (error) {
+      console.error('Failed to mark listing as sold:', error);
+      toast({
+        title: "Error",
+        description: "Failed to mark listing as sold. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleMarkAsActive = async (listingId: string) => {
+    try {
+      await apiService.markAsActive(listingId);
+      toast({
+        title: "Success!",
+        description: "Listing marked as active",
+      });
+      
+      // Refresh listings
+      const loadUserListings = async () => {
+        try {
+          if (!user?.id) {
+            setMyListings([]);
+            return;
+          }
+
+          const userListingsResponse = await apiService.getListingsBySeller(user.id);
+          const userListings = userListingsResponse.content || userListingsResponse;
+          
+          const formattedListings = userListings
+            .filter((listing: any) => listing.status !== "DELETED")
+            .map((listing: any) => {
+              const convertedImageUrls = convertImageUrls(listing.imageUrls);
+              return {
+                id: listing.id,
+                title: listing.title,
+                description: listing.description,
+                price: listing.price,
+                category: listing.category,
+                condition: listing.condition,
+                location: listing.location,
+                image: convertedImageUrls[0] || listing.image,
+                imageUrls: convertedImageUrls,
+                seller: { 
+                  name: "You"
+                },
+                status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
+                postedTime: getTimeAgo(listing.createdAt),
+                createdAt: listing.createdAt,
+                updatedAt: listing.updatedAt
+              };
+            });
+          
+          setMyListings(formattedListings);
+        } catch (error) {
+          console.error('Failed to fetch user listings after mark as active:', error);
+        }
+      };
+
+      loadUserListings();
+    } catch (error) {
+      console.error('Failed to mark listing as active:', error);
+      toast({
+        title: "Error",
+        description: "Failed to mark listing as active. Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Filter listings based on showSold
+  const filteredListings = showSold 
+    ? myListings
+    : myListings.filter(listing => listing.status === "active");
+
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
@@ -437,30 +707,44 @@ export default function Dashboard() {
                     <div className="flex justify-between items-center">
                       <div>
                         <p className="text-sm text-muted-foreground" data-testid="text-my-listings-count">
-                          {myListings.length} listing{myListings.length !== 1 ? 's' : ''}
+                          {filteredListings.length} listing{filteredListings.length !== 1 ? 's' : ''}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           User ID: {user?.id || 'Not logged in'}
                         </p>
                       </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
+                  <div className="flex items-center gap-2">
+                    <Label htmlFor="show-sold-dashboard">Show sold items</Label>
+                    <Switch
+                      id="show-sold-dashboard"
+                      checked={showSold}
+                      onCheckedChange={setShowSold}
+                    />
+                  </div>
                   <Button 
                     data-testid="button-create-new"
-                    onClick={() => setActiveTab("create")}
+                    onClick={() => {
+                      handleCancelEdit();
+                      setActiveTab("create");
+                    }}
                   >
                     Create New Listing
                   </Button>
                 </div>
               </div>
               
-              {myListings.length === 0 ? (
+              {filteredListings.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="text-muted-foreground mb-4">
                     <p className="text-lg font-medium">No listings yet</p>
                     <p className="text-sm">You haven't created any listings. Start by creating your first listing!</p>
                   </div>
                   <Button 
-                    onClick={() => setActiveTab("create")}
+                    onClick={() => {
+                      handleCancelEdit();
+                      setActiveTab("create");
+                    }}
                     className="mt-4"
                   >
                     Create Your First Listing
@@ -468,7 +752,7 @@ export default function Dashboard() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {myListings.map((listing) => (
+                  {filteredListings.map((listing) => (
                     <Card key={listing.id} className="group relative">
                       <CardContent className="p-0">
                         <div className="relative">
@@ -488,22 +772,56 @@ export default function Dashboard() {
                               {listing.status === "active" ? "Active" : "Sold"}
                             </Badge>
                           </div>
-                          <button
-                            onClick={() => setDeleteConfirmId(listing.id)}
-                            className="absolute top-2 left-2 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
-                            title="Delete listing"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
+                          <div className="absolute top-2 left-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => setDeleteConfirmId(listing.id)}
+                              className="p-1 bg-destructive text-destructive-foreground rounded-full"
+                              title="Delete listing"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
                         <div className="p-4">
                           <h3 className="font-semibold text-lg mb-2 line-clamp-2">{listing.title}</h3>
                           <p className="text-2xl font-bold text-primary mb-2">
                             ${listing.price.toFixed(2)}
                           </p>
-                          <div className="flex items-center justify-between text-sm text-muted-foreground">
+                          <div className="flex items-center justify-between text-sm text-muted-foreground mb-3">
                             <span>{listing.category}</span>
                             <span>{listing.postedTime}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1"
+                              onClick={() => handleEditListing(listing)}
+                            >
+                              <Edit className="h-4 w-4 mr-2" />
+                              Edit
+                            </Button>
+                            {listing.status === "active" ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => handleMarkAsSold(listing.id)}
+                              >
+                                <CheckCircle className="h-4 w-4 mr-2" />
+                                Mark as Sold
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => handleMarkAsActive(listing.id)}
+                              >
+                                <RotateCcw className="h-4 w-4 mr-2" />
+                                Mark as Active
+                              </Button>
+                            )}
                           </div>
                         </div>
                       </CardContent>
@@ -516,6 +834,13 @@ export default function Dashboard() {
             <TabsContent value="create">
               <Card>
                 <CardContent className="p-6 max-w-3xl mx-auto space-y-6">
+                  {editingListingId && (
+                    <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                      <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                        Editing listing: {title || "Untitled"}
+                      </p>
+                    </div>
+                  )}
                   <div className="space-y-4">
                     <Label data-testid="label-photos">Photos (Max 5)</Label>
                     <div 
@@ -710,25 +1035,51 @@ export default function Dashboard() {
                   </div>
 
                   <div className="flex gap-4">
-                    <Button 
-                      className="flex-1" 
-                      size="lg" 
-                      onClick={() => handleSubmit(false)}
-                      disabled={isSubmitting}
-                      data-testid="button-publish"
-                    >
-                      {isSubmitting ? "Publishing..." : "Publish Listing"}
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      className="flex-1" 
-                      size="lg" 
-                      onClick={() => handleSubmit(true)}
-                      disabled={isSubmitting}
-                      data-testid="button-save-draft"
-                    >
-                      {isSubmitting ? "Saving..." : "Save as Draft"}
-                    </Button>
+                    {editingListingId ? (
+                      <>
+                        <Button 
+                          className="flex-1" 
+                          size="lg" 
+                          onClick={handleUpdateListing}
+                          disabled={isSubmitting}
+                          data-testid="button-update"
+                        >
+                          {isSubmitting ? "Updating..." : "Update Listing"}
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          className="flex-1" 
+                          size="lg" 
+                          onClick={handleCancelEdit}
+                          disabled={isSubmitting}
+                          data-testid="button-cancel-edit"
+                        >
+                          Cancel
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button 
+                          className="flex-1" 
+                          size="lg" 
+                          onClick={() => handleSubmit(false)}
+                          disabled={isSubmitting}
+                          data-testid="button-publish"
+                        >
+                          {isSubmitting ? "Publishing..." : "Publish Listing"}
+                        </Button>
+                        <Button 
+                          variant="outline" 
+                          className="flex-1" 
+                          size="lg" 
+                          onClick={() => handleSubmit(true)}
+                          disabled={isSubmitting}
+                          data-testid="button-save-draft"
+                        >
+                          {isSubmitting ? "Saving..." : "Save as Draft"}
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>
