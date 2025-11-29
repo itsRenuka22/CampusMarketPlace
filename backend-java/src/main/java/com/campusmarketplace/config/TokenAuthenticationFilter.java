@@ -45,21 +45,13 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
                     Optional<User> maybe = userRepository.findById(userId);
                     if (maybe.isPresent()) {
                         User u = maybe.get();
-                        // If the user is suspended, block the request and return 403 with a helpful message
-                        if (Boolean.TRUE.equals(u.getSuspended())) {
-                            log.info("TokenAuthenticationFilter: rejecting request for suspended user id={}", u.getId());
-                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            response.setContentType("application/json");
-                            String msg = "{\"message\":\"Your account has been suspended. Please contact the administrator.\"}";
-                            response.getWriter().write(msg);
-                            response.getWriter().flush();
-                            return;
-                        }
+                        // Allow suspended users to authenticate - frontend handles display restrictions
+                        // Only block deleted users from making authenticated requests
 
                         // principal = user id (String), credentials = null, authorities from user
                         UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(u.getId(), null, u.getAuthorities());
                         SecurityContextHolder.getContext().setAuthentication(authentication);
-                        log.info("TokenAuthenticationFilter: authenticated user id={} authorities={}", u.getId(), u.getAuthorities());
+                        log.info("TokenAuthenticationFilter: authenticated user id={} authorities={} suspended={}", u.getId(), u.getAuthorities(), u.getSuspended());
                     } else {
                         log.debug("TokenAuthenticationFilter: no user found for id={}", userId);
                     }

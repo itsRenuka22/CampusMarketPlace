@@ -10,7 +10,9 @@ export interface User {
   profileImageUrl?: string;
   isVerified?: boolean;
   suspended?: boolean;
+  suspendedAt?: string;
   deleted?: boolean;
+  deletedAt?: string;
   role?: string;
   createdAt: string;
 }

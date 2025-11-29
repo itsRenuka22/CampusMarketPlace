@@ -99,6 +99,11 @@ public class UserService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         user.setSuspended(suspended);
+        if (suspended) {
+            user.setSuspendedAt(java.time.LocalDateTime.now());
+        } else {
+            user.setSuspendedAt(null);
+        }
         userRepository.save(user);
     }
 
@@ -116,6 +121,7 @@ public class UserService {
 
         // soft-delete: mark deleted flag so we can show deleted users in admin UI
         user.setDeleted(true);
+        user.setDeletedAt(java.time.LocalDateTime.now());
         userRepository.save(user);
     }
     
@@ -131,10 +137,8 @@ public class UserService {
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
-            // check suspended state first
-            if (Boolean.TRUE.equals(user.getSuspended())) {
-                throw new com.campusmarketplace.exception.AccountSuspendedException("Your account has been suspended. Please contact the administrator.");
-            }
+            // Allow suspended users to login - their suspension status will be in the DTO
+            // The frontend will handle displaying appropriate restrictions
             if (passwordEncoder.matches(password, user.getPassword())) {
                 return convertToDto(user);
             }
@@ -172,7 +176,9 @@ public class UserService {
         dto.setProfileImageUrl(user.getProfileImageUrl());
         dto.setIsVerified(user.getIsVerified());
         dto.setSuspended(user.getSuspended());
+        dto.setSuspendedAt(user.getSuspendedAt());
         dto.setDeleted(user.getDeleted());
+        dto.setDeletedAt(user.getDeletedAt());
         // derive role from authorities
         boolean isAdmin = user.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         dto.setRole(isAdmin ? "ADMIN" : "USER");

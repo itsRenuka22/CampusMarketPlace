@@ -35,7 +35,17 @@ public class ListingService {
     public ListingDto createListing(ListingDto listingDto, String sellerId) {
         User seller = userRepository.findById(sellerId)
                 .orElseThrow(() -> new RuntimeException("Seller not found"));
-        
+
+        // Check if user is suspended
+        if (Boolean.TRUE.equals(seller.getSuspended())) {
+            throw new RuntimeException("Your account has been suspended. You cannot create listings.");
+        }
+
+        // Check if user is deleted
+        if (Boolean.TRUE.equals(seller.getDeleted())) {
+            throw new RuntimeException("Your account has been deleted. You cannot create listings.");
+        }
+
         Listing listing = new Listing();
         listing.setTitle(listingDto.getTitle());
         listing.setDescription(listingDto.getDescription());

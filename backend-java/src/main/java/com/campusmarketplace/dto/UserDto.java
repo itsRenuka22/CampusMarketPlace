@@ -36,9 +36,11 @@ public class UserDto {
     
     private Boolean isVerified;
     private Boolean suspended;
+    private LocalDateTime suspendedAt;
     private Boolean deleted;
+    private LocalDateTime deletedAt;
     private String role;
-    
+
     private LocalDateTime createdAt;
     
     // Constructors
@@ -80,11 +82,15 @@ public class UserDto {
     public void setIsVerified(Boolean isVerified) { this.isVerified = isVerified; }
     public Boolean getSuspended() { return suspended; }
     public void setSuspended(Boolean suspended) { this.suspended = suspended; }
+    public LocalDateTime getSuspendedAt() { return suspendedAt; }
+    public void setSuspendedAt(LocalDateTime suspendedAt) { this.suspendedAt = suspendedAt; }
     public Boolean getDeleted() { return deleted; }
     public void setDeleted(Boolean deleted) { this.deleted = deleted; }
+    public LocalDateTime getDeletedAt() { return deletedAt; }
+    public void setDeletedAt(LocalDateTime deletedAt) { this.deletedAt = deletedAt; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
-    
+
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }
