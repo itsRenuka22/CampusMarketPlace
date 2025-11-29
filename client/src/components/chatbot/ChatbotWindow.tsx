@@ -99,19 +99,19 @@ export function ChatbotWindow({ onClose, onMinimize, className }: ChatbotWindowP
                 onClick={() => handleSuggestionClick("Do you have clothes for sale?")}
                 className="block w-full text-left px-3 py-2 bg-card text-primary rounded-lg hover:bg-accent transition-colors text-sm border border-primary/20 hover-elevate"
               >
-                "Do you have a used textbook for CMPE 202?"
+                "Do you have clothes for sale?"
               </button>
               <button
                 onClick={() => handleSuggestionClick("laptop under $1000")}
                 className="block w-full text-left px-3 py-2 bg-card text-primary rounded-lg hover:bg-accent transition-colors text-sm border border-primary/20 hover-elevate"
               >
-                "laptop under $500"
+                "laptop under $1000"
               </button>
               <button
                 onClick={() => handleSuggestionClick("Show me school College Textbooks")}
                 className="block w-full text-left px-3 py-2 bg-card text-primary rounded-lg hover:bg-accent transition-colors text-sm border border-primary/20 hover-elevate"
               >
-                "Show me school supplies"
+                "Show me school College Textbooks"
               </button>
             </div>
           </div>
