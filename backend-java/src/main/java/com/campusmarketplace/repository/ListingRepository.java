@@ -60,8 +60,12 @@ public interface ListingRepository extends JpaRepository<Listing, String> {
     // Return the most recent listings regardless of status
     List<Listing> findTop5ByOrderByCreatedAtDesc();
 
-    // Count helper for stats
-    long countByStatus(Listing.ListingStatus status);
+    // Count helper for stats - excludes listings from suspended/deleted users
+    // Note: Using string literal 'ACTIVE' instead of parameter to avoid enum conversion issues in COUNT queries
+    @Query("SELECT COUNT(l) FROM Listing l WHERE l.status = 'ACTIVE' AND " +
+           "(l.seller.suspended = false OR l.seller.suspended IS NULL) AND " +
+           "(l.seller.deleted = false OR l.seller.deleted IS NULL)")
+    long countByStatus(@Param("status") Listing.ListingStatus status);
 
     // Get all listings excluding DELETED, ordered by createdAt (excludes listings from suspended/deleted users)
     @Query("SELECT l FROM Listing l WHERE l.status != 'DELETED' AND " +

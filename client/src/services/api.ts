@@ -588,7 +588,7 @@ class ApiService {
   }
 
   async getDashboardStats(): Promise<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }> {
-    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/dashboard/stats');
+    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/stats/dashboard/stats');
   }
 
   async getUserCount(): Promise<{ totalUsers: number }> {

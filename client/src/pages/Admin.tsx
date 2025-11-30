@@ -29,12 +29,55 @@ export default function Admin() {
     );
   }
 
-  // Mock admin data
+  // Fetch real dashboard stats from API
+  const { data: dashboardStats, isLoading: loadingStats, error: statsError } = useQuery<{
+    totalUsers?: number;
+    activeListings?: number;
+    messagesToday?: number;
+    systemStatus?: string;
+  }>({
+    queryKey: ['adminDashboardStats'],
+    queryFn: () => apiService.getDashboardStats(),
+    refetchInterval: 30_000, // refresh every 30s
+  });
+
+  // Separate query for accurate user count
+  const { data: userCountData } = useQuery<{ totalUsers: number }>({
+    queryKey: ['adminUserCount'],
+    queryFn: () => apiService.getUserCount(),
+    refetchInterval: 30_000,
+  });
+
+  // Format stats for display
   const stats = [
-    { title: "Total Users", value: "1,234", icon: Users, color: "text-blue-600" },
-    { title: "Active Listings", value: "456", icon: Package, color: "text-green-600" },
-    { title: "Messages Today", value: "89", icon: MessageSquare, color: "text-purple-600" },
-    { title: "System Status", value: "Healthy", icon: Settings, color: "text-emerald-600" }
+    { 
+      title: "Total Users", 
+      value: userCountData?.totalUsers ?? dashboardStats?.totalUsers ?? 0, 
+      icon: Users, 
+      color: "text-blue-600",
+      isLoading: loadingStats
+    },
+    { 
+      title: "Active Listings", 
+      value: dashboardStats?.activeListings ?? 0, 
+      icon: Package, 
+      color: "text-green-600",
+      isLoading: loadingStats
+    },
+    { 
+      title: "Messages Today", 
+      value: dashboardStats?.messagesToday ?? 0, 
+      icon: MessageSquare, 
+      color: "text-purple-600",
+      isLoading: loadingStats
+    },
+    { 
+      title: "System Status", 
+      value: dashboardStats?.systemStatus ?? "Loading...", 
+      icon: Settings, 
+      color: "text-emerald-600",
+      isLoading: loadingStats
+    }
   ];
 
   // Fetch recent users and listings from API
@@ -76,7 +119,16 @@ export default function Admin() {
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>
-                      <p className="text-2xl font-bold">{stat.value}</p>
+                      {stat.isLoading ? (
+                        <div className="h-8 w-20 bg-slate-200 rounded animate-pulse mt-1" />
+                      ) : (
+                        <p className="text-2xl font-bold">
+                          {typeof stat.value === 'number' 
+                            ? new Intl.NumberFormat().format(stat.value)
+                            : stat.value
+                          }
+                        </p>
+                      )}
                     </div>
                     <stat.icon className={`w-8 h-8 ${stat.color}`} />
                   </div>
