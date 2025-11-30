@@ -32,6 +32,9 @@ services:
       # Hibernate strategy
       JPA_DDL_AUTO: update
 
+      # Enable data.sql for local development (seed data)
+      SPRING_SQL_INIT_MODE: always
+
       # CORS for frontend
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:5174
 
