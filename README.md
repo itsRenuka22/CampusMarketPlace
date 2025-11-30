@@ -219,7 +219,36 @@ curl "http://localhost:8080/api/admin/moderation/reports"
 
 ## 🚀 Deployment
 
-### Production Environment
+### AWS Deployment (Recommended)
+
+For production deployment on AWS with load balancer and auto-scaling, see the comprehensive guide:
+
+**[📘 AWS Deployment Guide](aws/README.md)**
+
+This includes:
+- **RDS PostgreSQL** (Free Tier: db.t3.micro)
+- **Application Load Balancer (ALB)**
+- **Auto Scaling Group** with EC2 instances
+- **ECR** for Docker image storage
+- **Terraform** infrastructure as code
+
+Quick start:
+```bash
+# 1. Build and push Docker images
+./aws/deploy-images.sh
+
+# 2. Configure Terraform
+cd aws
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values
+
+# 3. Deploy
+terraform init
+terraform plan
+terraform apply
+```
+
+### Production Environment (Manual)
 1. **Database**: Configure PostgreSQL with proper indexing
 2. **Backend**: Set up Spring Boot with production configuration
 3. **Frontend**: Build and serve with a web server
