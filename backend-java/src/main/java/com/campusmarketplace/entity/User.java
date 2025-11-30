@@ -187,7 +187,6 @@ public class User implements UserDetails {
         this.updatedAt = LocalDateTime.now();
     }
     
-    // Additional method for chatbot
     public boolean isVerified() {
         return isVerified != null && isVerified;
     }

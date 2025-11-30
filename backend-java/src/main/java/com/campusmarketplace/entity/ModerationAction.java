@@ -37,10 +37,6 @@ public class ModerationAction {
         }
     }
 
-    // -----------------------------
-    // Getters and Setters
-    // -----------------------------
-
     public Long getId() {
         return id;
     }
@@ -93,7 +89,6 @@ public class ModerationAction {
         return createdAt;
     }
 
-    // ✅ Added setter for flexibility (optional)
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
