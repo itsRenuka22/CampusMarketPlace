@@ -272,6 +272,70 @@ export default function ListingDetail() {
     }
   };
 
+  // Handle share listing
+  const handleShare = async () => {
+    if (!listing) return;
+
+    const shareUrl = `${window.location.origin}/listing/${listing.id}`;
+    const shareText = `Check out "${listing.title}" - $${listing.price.toFixed(2)} on Campus Marketplace`;
+    const shareTitle = listing.title;
+
+    const shareData: ShareData = {
+      title: shareTitle,
+      text: shareText,
+      url: shareUrl
+    };
+
+    try {
+      // Check if Web Share API is available (mobile devices, some browsers)
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+        toast({
+          title: "Shared Successfully",
+          description: "The listing has been shared.",
+        });
+        return;
+      }
+    } catch (shareError: any) {
+      // User cancelled or error occurred, fall through to clipboard
+      if (shareError.name !== 'AbortError') {
+        console.log('Web Share API error:', shareError);
+      }
+    }
+
+    // Fallback: Copy URL to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link Copied!",
+        description: "Listing URL has been copied to your clipboard. You can now share it anywhere.",
+      });
+    } catch (clipboardError) {
+      // Fallback for older browsers
+      const textArea = document.createElement('textarea');
+      textArea.value = shareUrl;
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        toast({
+          title: "Link Copied!",
+          description: "Listing URL has been copied to your clipboard.",
+        });
+      } catch (execError) {
+        toast({
+          title: "Share Failed",
+          description: `Please copy this URL manually: ${shareUrl}`,
+          variant: "destructive",
+        });
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    }
+  };
+
   // Loading state
   if (isLoading) {
     return (
@@ -487,7 +551,11 @@ export default function ListingDetail() {
                           </Button>
                         }
                       />
-                      <Button variant="outline" data-testid="button-share">
+                      <Button 
+                        variant="outline" 
+                        data-testid="button-share"
+                        onClick={handleShare}
+                      >
                         <Share2 className="mr-2 w-4 h-4" />
                         Share
                       </Button>
