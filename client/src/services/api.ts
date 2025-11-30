@@ -30,6 +30,7 @@ export interface Listing {
   updatedAt: string;
   seller: User;
   imageUrls?: string[];
+  viewCount?: number;
 }
 
 export interface Message {
@@ -320,6 +321,12 @@ class ApiService {
     return this.request<Listing>(`/listings/${id}`);
   }
 
+  async recordListingView(id: string): Promise<Listing> {
+    return this.request<Listing>(`/listings/${id}/view`, {
+      method: 'POST',
+    });
+  }
+
   async getAllListings(page: number = 0, size: number = 20, includeSold: boolean = false): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
     return await this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/listings?page=${page}&size=${size}&includeSold=${includeSold}`);
   }
@@ -581,7 +588,7 @@ class ApiService {
   }
 
   async getDashboardStats(): Promise<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }> {
-    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/dashboard/stats');
+    return this.request<{ totalUsers: number; activeListings: number; messagesToday: number; systemStatus: string }>('/admin/stats/dashboard/stats');
   }
 
   async getUserCount(): Promise<{ totalUsers: number }> {

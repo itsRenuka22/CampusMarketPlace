@@ -109,6 +109,16 @@ export default function ListingDetail() {
         const listingData = await apiService.getListingById(listingId);
         setListing(listingData);
         
+        // Record view (this will increment count if user hasn't viewed before)
+        try {
+          const updatedListing = await apiService.recordListingView(listingId);
+          // Update listing with latest view count
+          setListing(updatedListing);
+        } catch (viewError) {
+          // If view recording fails, continue with original listing data
+          console.warn('Failed to record view:', viewError);
+        }
+        
         // Fetch related listings from the same category
         const relatedData = await apiService.getListingsByCategory(listingData.category, 0, 4);
         const relatedListingsArray = relatedData.content || relatedData;
@@ -140,15 +150,75 @@ export default function ListingDetail() {
   })();
 
   // Helper function to get time ago
-  const getTimeAgo = (createdAt: string) => {
+  const getTimeAgo = (createdAt: string | any) => {
+    if (!createdAt) return "Recently";
+    
+    let created: Date;
+    
+    // Handle different date formats from backend
+    if (Array.isArray(createdAt)) {
+      // Spring Boot LocalDateTime serialized as array [year, month, day, hour, minute, second]
+      // Note: month is 0-indexed in JavaScript Date, but 1-indexed in Java, so we subtract 1
+      created = new Date(createdAt[0], createdAt[1] - 1, createdAt[2], createdAt[3] || 0, createdAt[4] || 0, createdAt[5] || 0);
+    } else if (typeof createdAt === 'string') {
+      // Parse ISO string format: "2025-11-30T17:38:38.774244"
+      // Spring Boot LocalDateTime has no timezone, but server typically uses UTC
+      // Extract date and time parts manually and treat as UTC
+      const match = createdAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/);
+      if (match) {
+        // Create date using UTC time components (month is 0-indexed in JS)
+        const year = parseInt(match[1], 10);
+        const month = parseInt(match[2], 10) - 1; // Convert to 0-indexed
+        const day = parseInt(match[3], 10);
+        const hour = parseInt(match[4], 10);
+        const minute = parseInt(match[5], 10);
+        const second = parseInt(match[6], 10);
+        // Use Date.UTC to create date in UTC, then convert to local Date object
+        created = new Date(Date.UTC(year, month, day, hour, minute, second));
+      } else {
+        // Fallback: try appending 'Z' to treat as UTC, or parse as-is
+        const dateStr = createdAt.endsWith('Z') || createdAt.includes('+') || createdAt.includes('-', 10) 
+          ? createdAt 
+          : createdAt + 'Z';
+        created = new Date(dateStr);
+      }
+    } else if (createdAt && typeof createdAt === 'object' && createdAt.year) {
+      // Handle object format {year, month, day, etc}
+      created = new Date(createdAt.year, (createdAt.month || 1) - 1, createdAt.day || 1, createdAt.hour || 0, createdAt.minute || 0, createdAt.second || 0);
+    } else {
+      return "Recently";
+    }
+    
+    // Check if date is valid
+    if (isNaN(created.getTime())) {
+      console.warn('Invalid date:', createdAt);
+      return "Recently";
+    }
+    
     const now = new Date();
-    const created = new Date(createdAt);
-    const diffInHours = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60));
-
-    if (diffInHours < 1) return "Just now";
-    if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+    const diffInMs = now.getTime() - created.getTime();
+    
+    // If negative (future date), return "Just now" (shouldn't happen but handle gracefully)
+    if (diffInMs < 0) {
+      console.warn('Future date detected:', createdAt, 'Current:', now, 'Diff:', diffInMs);
+      return "Just now";
+    }
+    
+    const diffInSeconds = Math.floor(diffInMs / 1000);
+    const diffInMinutes = Math.floor(diffInSeconds / 60);
+    const diffInHours = Math.floor(diffInMinutes / 60);
     const diffInDays = Math.floor(diffInHours / 24);
-    return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+    const diffInWeeks = Math.floor(diffInDays / 7);
+    const diffInMonths = Math.floor(diffInDays / 30);
+    const diffInYears = Math.floor(diffInDays / 365);
+    
+    if (diffInSeconds < 60) return "Just now";
+    if (diffInMinutes < 60) return `${diffInMinutes} minute${diffInMinutes > 1 ? 's' : ''} ago`;
+    if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
+    if (diffInDays < 7) return `${diffInDays} day${diffInDays > 1 ? 's' : ''} ago`;
+    if (diffInWeeks < 4) return `${diffInWeeks} week${diffInWeeks > 1 ? 's' : ''} ago`;
+    if (diffInMonths < 12) return `${diffInMonths} month${diffInMonths > 1 ? 's' : ''} ago`;
+    return `${diffInYears} year${diffInYears > 1 ? 's' : ''} ago`;
   };
 
   // Check if current user is the seller
@@ -199,6 +269,70 @@ export default function ListingDetail() {
         description: "Failed to mark listing as active. Please try again.",
         variant: "destructive",
       });
+    }
+  };
+
+  // Handle share listing
+  const handleShare = async () => {
+    if (!listing) return;
+
+    const shareUrl = `${window.location.origin}/listing/${listing.id}`;
+    const shareText = `Check out "${listing.title}" - $${listing.price.toFixed(2)} on Campus Marketplace`;
+    const shareTitle = listing.title;
+
+    const shareData: ShareData = {
+      title: shareTitle,
+      text: shareText,
+      url: shareUrl
+    };
+
+    try {
+      // Check if Web Share API is available (mobile devices, some browsers)
+      if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+        toast({
+          title: "Shared Successfully",
+          description: "The listing has been shared.",
+        });
+        return;
+      }
+    } catch (shareError: any) {
+      // User cancelled or error occurred, fall through to clipboard
+      if (shareError.name !== 'AbortError') {
+        console.log('Web Share API error:', shareError);
+      }
+    }
+
+    // Fallback: Copy URL to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast({
+        title: "Link Copied!",
+        description: "Listing URL has been copied to your clipboard. You can now share it anywhere.",
+      });
+    } catch (clipboardError) {
+      // Fallback for older browsers
+      const textArea = document.createElement('textarea');
+      textArea.value = shareUrl;
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        toast({
+          title: "Link Copied!",
+          description: "Listing URL has been copied to your clipboard.",
+        });
+      } catch (execError) {
+        toast({
+          title: "Share Failed",
+          description: `Please copy this URL manually: ${shareUrl}`,
+          variant: "destructive",
+        });
+      } finally {
+        document.body.removeChild(textArea);
+      }
     }
   };
 
@@ -354,7 +488,7 @@ export default function ListingDetail() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Eye className="w-4 h-4" />
-                  <span data-testid="text-views">{Math.floor(Math.random() * 200) + 50} views</span>
+                  <span data-testid="text-views">{listing.viewCount || 0} views</span>
                 </div>
               </div>
 
@@ -417,7 +551,11 @@ export default function ListingDetail() {
                           </Button>
                         }
                       />
-                      <Button variant="outline" data-testid="button-share">
+                      <Button 
+                        variant="outline" 
+                        data-testid="button-share"
+                        onClick={handleShare}
+                      >
                         <Share2 className="mr-2 w-4 h-4" />
                         Share
                       </Button>

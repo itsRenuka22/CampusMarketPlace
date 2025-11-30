@@ -50,6 +50,9 @@ public class Listing {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
     
+    @Column(name = "view_count")
+    private Long viewCount = 0L;
+    
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "seller_id", nullable = false)
     private User seller;
@@ -117,6 +120,9 @@ public class Listing {
     
     public List<Message> getMessages() { return messages; }
     public void setMessages(List<Message> messages) { this.messages = messages; }
+    
+    public Long getViewCount() { return viewCount; }
+    public void setViewCount(Long viewCount) { this.viewCount = viewCount; }
     
     @PreUpdate
     public void preUpdate() {

@@ -4,9 +4,11 @@ import com.campusmarketplace.dto.ListingDto;
 import com.campusmarketplace.dto.UserDto;
 import com.campusmarketplace.entity.Listing;
 import com.campusmarketplace.entity.ListingImage;
+import com.campusmarketplace.entity.ListingView;
 import com.campusmarketplace.entity.User;
 import com.campusmarketplace.repository.ListingImageRepository;
 import com.campusmarketplace.repository.ListingRepository;
+import com.campusmarketplace.repository.ListingViewRepository;
 import com.campusmarketplace.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -29,6 +31,10 @@ public class ListingService {
     
     @Autowired
     private ListingImageRepository listingImageRepository;
+    
+    @Autowired
+    private ListingViewRepository listingViewRepository;
+    
     @Autowired
     private com.campusmarketplace.service.StatsPublisher statsPublisher;
     
@@ -226,6 +232,7 @@ public class ListingService {
         dto.setStatus(listing.getStatus().toString());
         dto.setCreatedAt(listing.getCreatedAt());
         dto.setUpdatedAt(listing.getUpdatedAt());
+        dto.setViewCount(listing.getViewCount() != null ? listing.getViewCount() : 0L);
         
         // Convert seller to DTO
         if (listing.getSeller() != null) {
@@ -250,5 +257,61 @@ public class ListingService {
         }
         
         return dto;
+    }
+    
+    /**
+     * Record a view for a listing. Only increments view count if the user hasn't viewed it before.
+     * @param listingId The ID of the listing
+     * @param userId The ID of the user viewing (null for anonymous users)
+     * @param ipAddress The IP address of the viewer (for anonymous user tracking)
+     * @return true if view was recorded (new view), false if user already viewed
+     */
+    public boolean recordView(String listingId, String userId, String ipAddress) {
+        Optional<Listing> listingOpt = listingRepository.findById(listingId);
+        if (listingOpt.isEmpty()) {
+            return false;
+        }
+        
+        Listing listing = listingOpt.get();
+        boolean isNewView = false;
+        
+        if (userId != null && !userId.isEmpty()) {
+            // Check if user has already viewed this listing
+            Optional<ListingView> existingView = listingViewRepository.findByListingIdAndUserId(listingId, userId);
+            if (existingView.isEmpty()) {
+                // New view from this user
+                Optional<User> userOpt = userRepository.findById(userId);
+                if (userOpt.isPresent()) {
+                    ListingView view = new ListingView(listing, userOpt.get());
+                    listingViewRepository.save(view);
+                    
+                    // Increment view count
+                    if (listing.getViewCount() == null) {
+                        listing.setViewCount(0L);
+                    }
+                    listing.setViewCount(listing.getViewCount() + 1);
+                    listingRepository.save(listing);
+                    isNewView = true;
+                }
+            }
+        } else if (ipAddress != null && !ipAddress.isEmpty()) {
+            // For anonymous users, track by IP address
+            Optional<ListingView> existingView = listingViewRepository.findByListingIdAndIpAddress(listingId, ipAddress);
+            if (existingView.isEmpty()) {
+                // New view from this IP
+                ListingView view = new ListingView(listing, ipAddress);
+                listingViewRepository.save(view);
+                
+                // Increment view count
+                if (listing.getViewCount() == null) {
+                    listing.setViewCount(0L);
+                }
+                listing.setViewCount(listing.getViewCount() + 1);
+                listingRepository.save(listing);
+                isNewView = true;
+            }
+        }
+        
+        return isNewView;
     }
 }
