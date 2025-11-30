@@ -99,8 +99,8 @@ export default function Profile() {
     <div className="min-h-screen bg-background">
       <Navigation />
 
-      <main className="pt-20 pb-12 px-4">
-        <div className="max-w-6xl mx-auto space-y-8">
+      <main className="pt-20 pb-12">
+        <div className="max-w-6xl 2xl:max-w-7xl 3xl:max-w-8xl 4xl:max-w-9xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           {/* Back Button */}
           <Button variant="ghost" onClick={() => window.history.back()}>
             <ArrowLeft className="w-4 h-4 mr-2" />

@@ -140,7 +140,7 @@ export default function Marketplace() {
         </div>
         
         <main className="flex-1 p-6">
-        <div className="max-w-7xl mx-auto space-y-6">
+        <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="relative">
             <Search className="absolute left-3 top-3 w-5 h-5 text-muted-foreground" />
             <Input

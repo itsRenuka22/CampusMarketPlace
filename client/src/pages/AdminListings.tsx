@@ -55,8 +55,8 @@ export default function AdminListings() {
     <div className="min-h-screen bg-background">
       <Navigation />
 
-      <main className="pt-24 pb-12 px-4">
-        <div className="max-w-7xl mx-auto">
+      <main className="pt-24 pb-12">
+        <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
           <Card>
             <CardHeader>
               <CardTitle>All Listings</CardTitle>

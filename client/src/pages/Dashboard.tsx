@@ -688,8 +688,8 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <Navigation />
       
-      <main className="pt-24 pb-12 px-4">
-        <div className="max-w-6xl mx-auto">
+      <main className="pt-24 pb-12">
+        <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
           <h1 className="text-3xl font-bold mb-8" data-testid="text-dashboard-title">Seller Dashboard</h1>
     {/* Admin / site-wide metrics (only visible to admins) */}
     { /* DashboardStats now guards by isAdmin internally, so rendering unconditionally is safe, but
@@ -832,7 +832,7 @@ export default function Dashboard() {
 
             <TabsContent value="create">
               <Card>
-                <CardContent className="p-6 max-w-3xl mx-auto space-y-6">
+                <CardContent className="p-6 max-w-3xl 2xl:max-w-4xl 3xl:max-w-5xl mx-auto space-y-6">
                   {editingListingId && (
                     <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                       <p className="text-sm font-medium text-blue-900 dark:text-blue-100">

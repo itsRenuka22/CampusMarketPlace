@@ -17,7 +17,7 @@ export default function Hero() {
 
   return (
     <section className="min-h-screen flex items-center justify-center bg-gradient-to-b from-background to-accent/30 px-4">
-      <div className="max-w-4xl mx-auto text-center space-y-8">
+      <div className="max-w-4xl 2xl:max-w-5xl 3xl:max-w-6xl 4xl:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
         <div className="space-y-4">
           <h1 className="text-5xl md:text-6xl font-bold text-foreground" data-testid="text-hero-title">
             Campus Marketplace
