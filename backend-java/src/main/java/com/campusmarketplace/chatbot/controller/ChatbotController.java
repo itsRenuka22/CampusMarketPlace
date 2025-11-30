@@ -211,6 +211,18 @@ public class ChatbotController {
         }
     }
 
+    /**
+     * Health check endpoint
+     */
+    @GetMapping("/health")
+    public ResponseEntity<?> healthCheck() {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "healthy");
+        response.put("service", "chatbot");
+        response.put("aiEnabled", geminiService.isAvailable());
+        response.put("timestamp", LocalDateTime.now());
+        return ResponseEntity.ok(response);
+    }
 
     /**
      * Get AI status
