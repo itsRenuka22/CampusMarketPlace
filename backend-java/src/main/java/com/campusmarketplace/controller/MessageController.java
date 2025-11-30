@@ -215,7 +215,21 @@ public class MessageController {
             return ResponseEntity.internalServerError().build();
         }
     }
-   
+
+    @PutMapping("/{messageId}/read")
+    public ResponseEntity<Void> markMessageAsRead(@PathVariable String messageId) {
+        try {
+            Optional<Message> messageOpt = messageRepository.findById(messageId);
+            if (messageOpt.isPresent()) {
+                Message message = messageOpt.get();
+                message.setIsRead(true);
+                messageRepository.save(message);
+            }
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
 
     @PutMapping("/conversation/{conversationId}/read")
     public ResponseEntity<Void> markConversationAsRead(@PathVariable String conversationId) {
