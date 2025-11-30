@@ -170,8 +170,8 @@ export default function AdminSettings() {
     <div className="min-h-screen bg-background">
       <Navigation />
       <Toaster />
-      <main className="pt-24 pb-12 px-4">
-        <div className="max-w-4xl mx-auto">
+      <main className="pt-24 pb-12">
+        <div className="max-w-4xl 2xl:max-w-5xl 3xl:max-w-6xl 4xl:max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between mb-8">
             <div>
               <h1 className="text-3xl font-bold">System Settings</h1>

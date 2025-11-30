@@ -27,7 +27,7 @@ const features = [
 export default function FeatureCards() {
   return (
     <section className="py-20 px-4 bg-background">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
         <h2 className="text-4xl font-semibold text-center mb-12" data-testid="text-features-heading">
           Why Choose Campus Marketplace?
         </h2>

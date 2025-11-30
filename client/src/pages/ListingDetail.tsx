@@ -208,7 +208,7 @@ export default function ListingDetail() {
       <div className="min-h-screen bg-background">
         <Navigation />
         <main className="pt-24 pb-12 px-4">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-center items-center py-12">
               <div className="text-center">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4"></div>
@@ -227,7 +227,7 @@ export default function ListingDetail() {
       <div className="min-h-screen bg-background">
         <Navigation />
         <main className="pt-24 pb-12 px-4">
-          <div className="max-w-7xl mx-auto">
+          <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex justify-center items-center py-12">
               <div className="text-center">
                 <p className="text-destructive text-lg mb-4">{error || 'Listing not found'}</p>
@@ -244,8 +244,8 @@ export default function ListingDetail() {
     <div className="min-h-screen bg-background">
       <Navigation />
       
-      <main className="pt-24 pb-12 px-4">
-        <div className="max-w-7xl mx-auto">
+      <main className="pt-24 pb-12">
+        <div className="max-w-7xl 2xl:max-w-8xl 3xl:max-w-9xl 4xl:max-w-10xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
             <div className="lg:col-span-3 space-y-4">
               <div className="aspect-[4/3] bg-muted rounded-lg overflow-hidden">

@@ -10,3 +10,4 @@ import java.util.List;
 public interface ListingImageRepository extends JpaRepository<ListingImage, String> {
     List<ListingImage> findByListingIdOrderByDisplayOrder(String listingId);
 }
+
