@@ -10,7 +10,9 @@ export interface User {
   profileImageUrl?: string;
   isVerified?: boolean;
   suspended?: boolean;
+  suspendedAt?: string;
   deleted?: boolean;
+  deletedAt?: string;
   role?: string;
   createdAt: string;
 }
@@ -353,6 +355,10 @@ class ApiService {
 
   async getRecentListings(limit: number = 5): Promise<Listing[]> {
     return this.request<Listing[]>(`/admin/listings/recent?limit=${limit}`);
+  }
+
+  async getAllListingsForAdmin(page: number = 0, size: number = 50): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {
+    return this.request<{ content: Listing[]; totalElements: number; totalPages: number }>(`/admin/listings/all?page=${page}&size=${size}`);
   }
 
   async updateListing(id: string, listingData: Partial<Listing>): Promise<Listing> {

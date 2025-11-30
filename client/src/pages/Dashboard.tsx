@@ -31,7 +31,7 @@ export default function Dashboard() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState("my-listings");
-  
+
   const { user } = useAuth();
 
   const [myListings, setMyListings] = useState<any[]>([]);
@@ -46,13 +46,12 @@ export default function Dashboard() {
 
 
 
-
   // Load user's listings from API or localStorage
   useEffect(() => {
     const loadUserListings = async () => {
       try {
         console.log('Loading listings for user:', user);
-        
+
         if (!user?.id) {
           console.log('No user ID available, cannot fetch listings');
           setMyListings([]);
@@ -62,9 +61,9 @@ export default function Dashboard() {
         // Use the proper API endpoint for user listings
         const userListingsResponse = await apiService.getListingsBySeller(user.id);
         const userListings = userListingsResponse.content || userListingsResponse;
-        
+
         console.log('User listings from API:', userListings);
-        
+
             // Convert to the format expected by the component
             const formattedListings = userListings
               .filter((listing: any) => listing.status !== "DELETED") // Filter out deleted listings
@@ -80,7 +79,7 @@ export default function Dashboard() {
                   location: listing.location,
                   image: convertedImageUrls[0] || listing.image,
                   imageUrls: convertedImageUrls,
-                  seller: { 
+                  seller: {
                     name: "You" // Since these are user's own listings
                   },
                   status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
@@ -89,10 +88,10 @@ export default function Dashboard() {
                   updatedAt: listing.updatedAt
                 };
               });
-        
+
         console.log('Formatted user listings:', formattedListings);
         setMyListings(formattedListings);
-        
+
         // Check for edit parameter after listings are loaded
         const params = new URLSearchParams(window.location.search);
         const editId = params.get('edit');
@@ -132,7 +131,7 @@ export default function Dashboard() {
     const now = new Date();
     const created = new Date(createdAt);
     const diffInHours = Math.floor((now.getTime() - created.getTime()) / (1000 * 60 * 60));
-    
+
     if (diffInHours < 1) return "Just now";
     if (diffInHours < 24) return `${diffInHours} hour${diffInHours > 1 ? 's' : ''} ago`;
     const diffInDays = Math.floor(diffInHours / 24);
@@ -182,7 +181,7 @@ export default function Dashboard() {
     if (files && files.length > 0) {
       const newFiles: File[] = [];
       const newPreviews: string[] = [];
-      
+
       Array.from(files).forEach((file) => {
         if (file.size > 5 * 1024 * 1024) {
           toast({
@@ -195,7 +194,7 @@ export default function Dashboard() {
         newFiles.push(file);
         newPreviews.push(URL.createObjectURL(file));
       });
-      
+
       setUploadedImages([...uploadedImages, ...newFiles].slice(0, 5));
       setImagePreviews([...imagePreviews, ...newPreviews].slice(0, 5));
     }
@@ -212,7 +211,7 @@ export default function Dashboard() {
     }
 
     setIsSubmitting(true);
-    
+
     try {
       const listingData = {
         title: title.trim(),
@@ -249,10 +248,21 @@ export default function Dashboard() {
           title: "Success!",
           description: isDraft ? "Listing saved as draft" : "Listing published successfully",
         });
-      } catch (apiError) {
+      } catch (apiError: any) {
+        // Check if the error is due to suspension or deletion
+        if (apiError.message && (apiError.message.includes('suspended') || apiError.message.includes('deleted'))) {
+          toast({
+            title: "Cannot Create Listing",
+            description: apiError.message,
+            variant: "destructive",
+          });
+          setIsSubmitting(false);
+          return;
+        }
+
         // If API fails, add to localStorage for demonstration
         console.warn("API failed, adding to localStorage:", apiError);
-        
+
         // Add to localStorage for persistence across page reloads
         const newListing = {
           id: `listing-${Date.now()}`,
@@ -269,12 +279,12 @@ export default function Dashboard() {
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
-        
+
         // Store in localStorage
         const existingListings = JSON.parse(localStorage.getItem('sharedListings') || '[]');
         existingListings.unshift(newListing);
         localStorage.setItem('sharedListings', JSON.stringify(existingListings));
-        
+
         toast({
           title: "Success!",
           description: isDraft ? "Listing saved as draft (offline mode)" : "Listing published successfully (offline mode)",
@@ -290,14 +300,14 @@ export default function Dashboard() {
                  // Try to fetch from API first
                  const allListingsResponse = await apiService.getAllListings();
                  const allListings = allListingsResponse.content || allListingsResponse;
-                 
+
                  // Filter listings to show only current user's listings
                  const userListings = allListings.filter((listing: any) => {
-                   return listing.seller?.id === user?.id || 
+                   return listing.seller?.id === user?.id ||
                           listing.seller?.email === user?.email ||
                           listing.seller?.fullName === user?.fullName;
                  });
-                 
+
                  const formattedListings = userListings.map((listing: any) => ({
                    id: listing.id,
                    title: listing.title,
@@ -305,29 +315,29 @@ export default function Dashboard() {
                    category: listing.category,
                    image: convertImageUrls(listing.imageUrls)[0] || listing.image,
                    imageUrls: convertImageUrls(listing.imageUrls),
-                   seller: { 
+                   seller: {
                      name: "You" // Since these are user's own listings
                    },
                    status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
                    postedTime: getTimeAgo(listing.createdAt),
                    createdAt: listing.createdAt
                  }));
-                 
+
                  setMyListings(formattedListings);
                } catch (error) {
                  // If API fails, load from localStorage
                  console.warn('API failed, loading from localStorage:', error);
-                 
+
                  const storedListings = JSON.parse(localStorage.getItem('sharedListings') || '[]');
                  const allListings = [...storedListings];
-                 
+
                  // Filter to show only current user's listings
                  const userListings = allListings.filter((listing: any) => {
-                   return listing.seller?.id === user?.id || 
+                   return listing.seller?.id === user?.id ||
                           listing.seller?.email === user?.email ||
                           listing.seller?.fullName === user?.fullName;
                  });
-                 
+
                  const formattedListings = userListings.map((listing: any) => ({
                    id: listing.id,
                    title: listing.title,
@@ -335,20 +345,20 @@ export default function Dashboard() {
                    category: listing.category,
                    image: convertImageUrls(listing.imageUrls)[0] || listing.image,
                    imageUrls: convertImageUrls(listing.imageUrls),
-                   seller: { 
+                   seller: {
                      name: "You" // Since these are user's own listings
                    },
                    status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
                    postedTime: getTimeAgo(listing.createdAt),
                    createdAt: listing.createdAt
                  }));
-                 
+
                  setMyListings(formattedListings);
                }
              };
-      
+
              await loadUserListings();
-      
+
       // Switch back to My Listings tab to show the new listing
       setActiveTab("my-listings");
     } catch (error) {
@@ -369,7 +379,7 @@ export default function Dashboard() {
         title: "Success!",
         description: "Listing deleted successfully",
       });
-      
+
       // Refresh the listings to show the updated list
       const loadUserListings = async () => {
         try {
@@ -380,7 +390,7 @@ export default function Dashboard() {
 
           const userListingsResponse = await apiService.getListingsBySeller(user.id);
           const userListings = userListingsResponse.content || userListingsResponse;
-          
+
           const formattedListings = userListings
             .filter((listing: any) => listing.status !== "DELETED") // Filter out deleted listings
             .map((listing: any) => {
@@ -395,7 +405,7 @@ export default function Dashboard() {
                 location: listing.location,
                 image: convertedImageUrls[0] || listing.image,
                 imageUrls: convertedImageUrls,
-                seller: { 
+                seller: {
                   name: "You"
                 },
                 status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
@@ -404,7 +414,7 @@ export default function Dashboard() {
                 updatedAt: listing.updatedAt
               };
             });
-          
+
           setMyListings(formattedListings);
         } catch (error) {
           console.error('Failed to fetch user listings after delete:', error);
@@ -467,7 +477,7 @@ export default function Dashboard() {
     if (!editingListingId) return;
 
     setIsSubmitting(true);
-    
+
     try {
       const listingData = {
         title: title.trim(),
@@ -479,7 +489,7 @@ export default function Dashboard() {
       };
 
       await apiService.updateListing(editingListingId, listingData);
-      
+
       toast({
         title: "Success!",
         description: "Listing updated successfully",
@@ -498,7 +508,7 @@ export default function Dashboard() {
 
           const userListingsResponse = await apiService.getListingsBySeller(user.id);
           const userListings = userListingsResponse.content || userListingsResponse;
-          
+
           const formattedListings = userListings
             .filter((listing: any) => listing.status !== "DELETED")
             .map((listing: any) => {
@@ -513,7 +523,7 @@ export default function Dashboard() {
                 location: listing.location,
                 image: convertedImageUrls[0] || listing.image,
                 imageUrls: convertedImageUrls,
-                seller: { 
+                seller: {
                   name: "You"
                 },
                 status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
@@ -522,7 +532,7 @@ export default function Dashboard() {
                 updatedAt: listing.updatedAt
               };
             });
-          
+
           setMyListings(formattedListings);
         } catch (error) {
           console.error('Failed to fetch user listings after update:', error);
@@ -550,7 +560,7 @@ export default function Dashboard() {
         title: "Success!",
         description: "Listing marked as sold",
       });
-      
+
       // Refresh listings
       const loadUserListings = async () => {
         try {
@@ -561,7 +571,7 @@ export default function Dashboard() {
 
           const userListingsResponse = await apiService.getListingsBySeller(user.id);
           const userListings = userListingsResponse.content || userListingsResponse;
-          
+
           const formattedListings = userListings
             .filter((listing: any) => listing.status !== "DELETED")
             .map((listing: any) => {
@@ -576,7 +586,7 @@ export default function Dashboard() {
                 location: listing.location,
                 image: convertedImageUrls[0] || listing.image,
                 imageUrls: convertedImageUrls,
-                seller: { 
+                seller: {
                   name: "You"
                 },
                 status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
@@ -585,7 +595,7 @@ export default function Dashboard() {
                 updatedAt: listing.updatedAt
               };
             });
-          
+
           setMyListings(formattedListings);
         } catch (error) {
           console.error('Failed to fetch user listings after mark as sold:', error);
@@ -610,7 +620,7 @@ export default function Dashboard() {
         title: "Success!",
         description: "Listing marked as active",
       });
-      
+
       // Refresh listings
       const loadUserListings = async () => {
         try {
@@ -621,7 +631,7 @@ export default function Dashboard() {
 
           const userListingsResponse = await apiService.getListingsBySeller(user.id);
           const userListings = userListingsResponse.content || userListingsResponse;
-          
+
           const formattedListings = userListings
             .filter((listing: any) => listing.status !== "DELETED")
             .map((listing: any) => {
@@ -636,7 +646,7 @@ export default function Dashboard() {
                 location: listing.location,
                 image: convertedImageUrls[0] || listing.image,
                 imageUrls: convertedImageUrls,
-                seller: { 
+                seller: {
                   name: "You"
                 },
                 status: (listing.status === "ACTIVE" ? "active" : "sold") as "active" | "sold",
@@ -645,7 +655,7 @@ export default function Dashboard() {
                 updatedAt: listing.updatedAt
               };
             });
-          
+
           setMyListings(formattedListings);
         } catch (error) {
           console.error('Failed to fetch user listings after mark as active:', error);
@@ -664,7 +674,7 @@ export default function Dashboard() {
   };
 
   // Filter listings based on showSold
-  const filteredListings = showSold 
+  const filteredListings = showSold
     ? myListings
     : myListings.filter(listing => listing.status === "active");
 
@@ -679,12 +689,35 @@ export default function Dashboard() {
     { /* DashboardStats now guards by isAdmin internally, so rendering unconditionally is safe, but
       keep this explicit check to avoid rendering null fragments unnecessarily. */ }
     {user && user.email === 'admin@sjsu.edu' || user && user.username === 'admin' ? <DashboardStats /> : null}
-          
-                 <Tabs value={activeTab} onValueChange={setActiveTab}>
-                       <TabsList className="mb-6">
-                         <TabsTrigger value="my-listings" data-testid="tab-my-listings">My Listings</TabsTrigger>
-                         <TabsTrigger value="create" data-testid="tab-create">Create Listing</TabsTrigger>
-                       </TabsList>
+
+                 {(user?.suspended || user?.deleted) && (
+                   <div className="mb-4 p-4 bg-destructive/10 rounded-lg border border-destructive/20">
+                     <p className="text-sm font-medium text-destructive">
+                       {user?.suspended
+                         ? "Your account has been suspended. You cannot create new listings until your account is unsuspended."
+                         : "Your account has been deleted. You cannot create new listings."}
+                     </p>
+                   </div>
+                 )}
+
+                 <Tabs value={activeTab} onValueChange={(val) => {
+                   // Prevent switching to create tab if suspended
+                   if (val === 'create' && (user?.suspended || user?.deleted)) {
+                     return;
+                   }
+                   setActiveTab(val);
+                 }}>
+                      <TabsList className="mb-6">
+                        <TabsTrigger value="my-listings" data-testid="tab-my-listings">My Listings</TabsTrigger>
+                        {!(user?.suspended || user?.deleted) && (
+                          <TabsTrigger
+                            value="create"
+                            data-testid="tab-create"
+                          >
+                            Create Listing
+                          </TabsTrigger>
+                        )}
+                      </TabsList>
 
             <TabsContent value="my-listings" className="space-y-4">
                     <div className="flex justify-between items-center">
@@ -705,33 +738,37 @@ export default function Dashboard() {
                       onCheckedChange={setShowSold}
                     />
                   </div>
-                  <Button 
-                    data-testid="button-create-new"
-                    onClick={() => {
-                      handleCancelEdit();
-                      setActiveTab("create");
-                    }}
-                  >
-                    Create New Listing
-                  </Button>
+                  {!(user?.suspended || user?.deleted) && (
+                    <Button
+                      data-testid="button-create-new"
+                      onClick={() => {
+                        handleCancelEdit();
+                        setActiveTab("create");
+                      }}
+                    >
+                      Create New Listing
+                    </Button>
+                  )}
                 </div>
               </div>
-              
+
               {filteredListings.length === 0 ? (
                 <div className="text-center py-12">
                   <div className="text-muted-foreground mb-4">
                     <p className="text-lg font-medium">No listings yet</p>
                     <p className="text-sm">You haven't created any listings. Start by creating your first listing!</p>
                   </div>
-                  <Button 
-                    onClick={() => {
-                      handleCancelEdit();
-                      setActiveTab("create");
-                    }}
-                    className="mt-4"
-                  >
-                    Create Your First Listing
-                  </Button>
+                  {!(user?.suspended || user?.deleted) && (
+                    <Button
+                      onClick={() => {
+                        handleCancelEdit();
+                        setActiveTab("create");
+                      }}
+                      className="mt-4"
+                    >
+                      Create Your First Listing
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -740,8 +777,8 @@ export default function Dashboard() {
                       <CardContent className="p-0">
                         <div className="relative">
                           {listing.image ? (
-                            <img 
-                              src={listing.image} 
+                            <img
+                              src={listing.image}
                               alt={listing.title}
                               className="w-full h-48 object-cover rounded-t-lg"
                             />
@@ -817,6 +854,15 @@ export default function Dashboard() {
             <TabsContent value="create">
               <Card>
                 <CardContent className="p-6 max-w-3xl 2xl:max-w-4xl 3xl:max-w-5xl mx-auto space-y-6">
+                  {(user?.suspended || user?.deleted) && !editingListingId && (
+                    <div className="mb-4 p-4 bg-destructive/10 rounded-lg border border-destructive/20">
+                      <p className="text-sm font-medium text-destructive">
+                        {user?.suspended
+                          ? "Your account has been suspended. You cannot create new listings until your account is restored."
+                          : "Your account has been deleted. You cannot create new listings."}
+                      </p>
+                    </div>
+                  )}
                   {editingListingId && (
                     <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                       <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
@@ -826,7 +872,7 @@ export default function Dashboard() {
                   )}
                   <div className="space-y-4">
                     <Label data-testid="label-photos">Photos (Max 5)</Label>
-                    <div 
+                    <div
                       className={`border-2 border-dashed rounded-lg p-8 text-center hover-elevate transition-colors cursor-pointer ${
                         errors.images ? 'border-red-500' : 'border-border'
                       }`}
@@ -850,7 +896,7 @@ export default function Dashboard() {
                     {errors.images && (
                       <p className="text-sm text-red-500">{errors.images}</p>
                     )}
-                    
+
                     {imagePreviews.length > 0 && (
                       <div className="grid grid-cols-5 gap-2">
                         {imagePreviews.map((img, idx) => (
@@ -899,7 +945,7 @@ export default function Dashboard() {
                   <div className="space-y-2">
                     <Label data-testid="label-category">Category</Label>
                     <Select value={category} onValueChange={setCategory}>
-                      <SelectTrigger 
+                      <SelectTrigger
                         data-testid="select-category"
                         className={errors.category ? 'border-red-500' : ''}
                       >
@@ -998,7 +1044,7 @@ export default function Dashboard() {
                   <div className="space-y-2">
                     <Label data-testid="label-location">Location</Label>
                     <Select value={location} onValueChange={setLocation}>
-                      <SelectTrigger 
+                      <SelectTrigger
                         data-testid="select-location"
                         className={errors.location ? 'border-red-500' : ''}
                       >
@@ -1020,19 +1066,19 @@ export default function Dashboard() {
                   <div className="flex gap-4">
                     {editingListingId ? (
                       <>
-                        <Button 
-                          className="flex-1" 
-                          size="lg" 
+                        <Button
+                          className="flex-1"
+                          size="lg"
                           onClick={handleUpdateListing}
                           disabled={isSubmitting}
                           data-testid="button-update"
                         >
                           {isSubmitting ? "Updating..." : "Update Listing"}
                         </Button>
-                        <Button 
-                          variant="outline" 
-                          className="flex-1" 
-                          size="lg" 
+                        <Button
+                          variant="outline"
+                          className="flex-1"
+                          size="lg"
                           onClick={handleCancelEdit}
                           disabled={isSubmitting}
                           data-testid="button-cancel-edit"
@@ -1042,21 +1088,21 @@ export default function Dashboard() {
                       </>
                     ) : (
                       <>
-                        <Button 
-                          className="flex-1" 
-                          size="lg" 
+                        <Button
+                          className="flex-1"
+                          size="lg"
                           onClick={() => handleSubmit(false)}
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || user?.suspended || user?.deleted}
                           data-testid="button-publish"
                         >
                           {isSubmitting ? "Publishing..." : "Publish Listing"}
                         </Button>
-                        <Button 
-                          variant="outline" 
-                          className="flex-1" 
-                          size="lg" 
+                        <Button
+                          variant="outline"
+                          className="flex-1"
+                          size="lg"
                           onClick={() => handleSubmit(true)}
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || user?.suspended || user?.deleted}
                           data-testid="button-save-draft"
                         >
                           {isSubmitting ? "Saving..." : "Save as Draft"}
@@ -1071,7 +1117,7 @@ export default function Dashboard() {
         </div>
       </main>
           <Toaster />
-          
+
           {/* Delete Confirmation Dialog */}
           {deleteConfirmId && (
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">

@@ -7,6 +7,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<boolean>;
   signup: (email: string, password: string, fullName: string) => Promise<boolean>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
   isAuthenticated: boolean;
   isLoading: boolean;
   isAdmin: boolean;
@@ -22,14 +23,34 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     // Check for existing session on mount
-    const checkAuth = () => {
+    const checkAuth = async () => {
       try {
         const storedUser = localStorage.getItem('currentUser');
         console.log('AuthContext - Checking stored user:', storedUser);
         if (storedUser) {
           const parsedUser = JSON.parse(storedUser);
           console.log('AuthContext - Parsed user:', parsedUser);
+
+          // Set user immediately with stored data
           setUser(parsedUser);
+
+          // Try to fetch fresh user data from backend in the background
+          try {
+            console.log('AuthContext - Fetching fresh user data...');
+            const freshUserData = await apiService.getUserById(parsedUser.id);
+            console.log('AuthContext - Fetched fresh user data:', freshUserData);
+
+            // Only update if the data is different
+            if (JSON.stringify(freshUserData) !== JSON.stringify(parsedUser)) {
+              console.log('AuthContext - Updating with fresh data');
+              setUser(freshUserData);
+              localStorage.setItem('currentUser', JSON.stringify(freshUserData));
+            }
+          } catch (error) {
+            console.warn('AuthContext - Failed to fetch fresh user data, using stored data:', error);
+            // Keep using the stored data - don't break the user experience
+          }
+
           // NOTE: Do NOT auto-connect WebSocket here. Connect lazily when the user
           // opens the Messages page to avoid an extra connection during initial render.
           // Messages.tsx already connects with: webSocketService.connect(user.id)
@@ -49,26 +70,26 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);
-    
+
     try {
       console.log('Login attempt:', { email, password });
-      
+
       // Try to login via API first
       try {
         const response = await apiService.login(email, password);
         console.log('API login successful:', response);
-        
+
         // Store user session
         localStorage.setItem('currentUser', JSON.stringify(response.user));
         localStorage.setItem('authToken', response.token);
         console.log('Stored user in localStorage:', localStorage.getItem('currentUser'));
         setUser(response.user);
         console.log('Set user in AuthContext:', response.user);
-        
+
   // Do not auto-connect WebSocket here. Messages page will connect when needed.
   // If you prefer to auto-connect immediately after login, uncomment the line below.
   // webSocketService.connect(response.user.id);
-        
+
         setIsLoading(false);
         return true;
       } catch (apiError) {
@@ -119,6 +140,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const refreshUser = async () => {
+    if (!user?.id) return;
+
+    try {
+      console.log('Refreshing user data for user:', user.id);
+      const freshUserData = await apiService.getUserById(user.id);
+      console.log('Fetched fresh user data:', freshUserData);
+      setUser(freshUserData);
+      localStorage.setItem('currentUser', JSON.stringify(freshUserData));
+    } catch (error) {
+      console.error('Failed to refresh user data:', error);
+      // Don't throw - just log the error
+    }
+  };
+
   const logout = () => {
     // Disconnect WebSocket
     webSocketService.disconnect();
@@ -147,6 +183,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       login,
       signup,
       logout,
+      refreshUser,
       isAuthenticated,
       isLoading,
       isAdmin

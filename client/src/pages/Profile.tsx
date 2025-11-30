@@ -32,10 +32,16 @@ export default function Profile() {
         const userData = await apiService.getUserById(userId);
         setUser(userData);
 
-        // Fetch user's listings
-        const listingsData = await apiService.getListingsBySeller(userId, 0, 20);
-        const listingsArray = listingsData.content || listingsData;
-        setListings(listingsArray);
+        // Fetch user's listings (don't fail the whole page if this fails)
+        try {
+          const listingsData = await apiService.getListingsBySeller(userId, 0, 20);
+          const listingsArray = listingsData.content || listingsData;
+          setListings(listingsArray);
+        } catch (listingsError) {
+          console.warn('Failed to fetch listings, but profile still loaded:', listingsError);
+          // Set empty listings array but don't fail the whole page
+          setListings([]);
+        }
       } catch (err) {
         console.error('Failed to fetch profile:', err);
         setError('Failed to load profile');
@@ -85,6 +91,37 @@ export default function Profile() {
   const activeListings = listings.filter(l => l.status === 'ACTIVE');
   const soldListings = listings.filter(l => l.status === 'SOLD');
 
+  // Helper function to format date
+  const formatDate = (dateString: string | null | undefined) => {
+    if (!dateString) return '';
+    return new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  };
+
+  // Determine user status
+  const getUserStatus = () => {
+    if (user.deleted) {
+      return {
+        label: 'DELETED',
+        variant: 'destructive' as const,
+        date: user.deletedAt ? formatDate(user.deletedAt) : '',
+      };
+    }
+    if (user.suspended) {
+      return {
+        label: 'SUSPENDED',
+        variant: 'destructive' as const,
+        date: user.suspendedAt ? formatDate(user.suspendedAt) : '',
+      };
+    }
+    return {
+      label: 'ACTIVE',
+      variant: 'default' as const,
+      date: user.createdAt ? formatDate(user.createdAt) : '',
+    };
+  };
+
+  const userStatus = getUserStatus();
+
   return (
     <div className="min-h-screen bg-background">
       <Navigation />
@@ -116,6 +153,14 @@ export default function Profile() {
                       )}
                     </h1>
                     <p className="text-muted-foreground">@{user.username}</p>
+                  </div>
+
+                  {/* User Status Badge */}
+                  <div className="flex justify-center md:justify-start">
+                    <Badge variant={userStatus.variant} className="text-xs">
+                      {userStatus.label}
+                      {userStatus.date && ` since ${userStatus.date}`}
+                    </Badge>
                   </div>
 
                   <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm text-muted-foreground">

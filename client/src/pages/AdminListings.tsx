@@ -23,7 +23,7 @@ export default function AdminListings() {
   const loadListings = async () => {
     setLoading(true);
     try {
-      const res = await apiService.getAllListings(0, 50);
+      const res = await apiService.getAllListingsForAdmin(0, 50);
       // ApiService returns { content, totalElements, totalPages }
       const items = (res && (res as any).content) || [];
       setListings(items as Listing[]);
