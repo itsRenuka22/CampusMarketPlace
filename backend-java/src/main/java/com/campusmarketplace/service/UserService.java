@@ -137,6 +137,12 @@ public class UserService {
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
             User user = userOpt.get();
+
+            // Block deleted users from logging in
+            if (Boolean.TRUE.equals(user.getDeleted())) {
+                throw new RuntimeException("Your account has been deleted, you cannot access the application");
+            }
+
             // Allow suspended users to login - their suspension status will be in the DTO
             // The frontend will handle displaying appropriate restrictions
             if (passwordEncoder.matches(password, user.getPassword())) {
