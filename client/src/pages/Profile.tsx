@@ -8,6 +8,7 @@ import { useState, useEffect } from "react";
 import { useRoute, useLocation } from "wouter";
 import ListingCard from "@/components/ListingCard";
 import { apiService, User, Listing } from "@/services/api";
+import { convertImageUrls } from "@/lib/utils";
 
 export default function Profile() {
   const [user, setUser] = useState<User | null>(null);
@@ -47,17 +48,6 @@ export default function Profile() {
   }, [userId]);
 
   // Helper function to convert image URLs
-  const convertImageUrls = (imageUrls: string[] | null): string[] => {
-    if (!imageUrls) return [];
-    return imageUrls.map(url => {
-      if (url.startsWith('http') || url.startsWith('data:')) return url;
-      if (url.startsWith('/uploads/')) {
-        const filename = url.split('/uploads/')[1];
-        return `http://localhost:8080/api/listings/images/${filename}`;
-      }
-      return url;
-    });
-  };
 
   if (isLoading) {
     return (

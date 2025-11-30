@@ -1,6 +1,7 @@
 import axios from "axios";
+import { getApiBaseUrl } from "@/lib/utils";
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:8080";
+const API_BASE_URL = getApiBaseUrl().replace(/\/api$/, '');
 
 export const fetchReports = async () => {
   const token = localStorage.getItem('authToken');

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Wifi, WifiOff } from "lucide-react";
+import { getApiBaseUrl } from "@/lib/utils";
 
 export default function StatusIndicator() {
   const [isOnline, setIsOnline] = useState(true);
@@ -17,7 +18,8 @@ export default function StatusIndicator() {
     // Check backend status
     const checkBackend = async () => {
       try {
-        const response = await fetch('http://localhost:8080/api/listings?page=0&size=1', {
+        const apiBase = getApiBaseUrl();
+        const response = await fetch(`${apiBase}/listings?page=0&size=1`, {
           method: 'GET',
           signal: AbortSignal.timeout(3000) // 3 second timeout
         });

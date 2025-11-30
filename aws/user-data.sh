@@ -43,8 +43,54 @@ else
   exit 1
 fi
 
-# Install AWS CLI
-dnf install -y aws-cli --allowerasing
+# Install AWS CLI and EFS utilities
+dnf install -y aws-cli amazon-efs-utils --allowerasing
+
+# Setup EFS mount point
+echo "Setting up EFS mount..."
+EFS_MOUNT_DIR="/mnt/efs/uploads"
+mkdir -p $EFS_MOUNT_DIR
+
+# Wait for EFS mount targets to be available
+echo "Waiting for EFS to be ready..."
+sleep 15
+
+# Retry mounting EFS (up to 3 times)
+MOUNT_SUCCESS=false
+for i in {1..3}; do
+  echo "Attempting EFS mount (attempt $i/3)..."
+  if mount -t efs -o tls,iam ${efs_file_system_id}:/ $EFS_MOUNT_DIR 2>&1; then
+    sleep 2
+    if mountpoint -q $EFS_MOUNT_DIR; then
+      MOUNT_SUCCESS=true
+      echo "EFS mounted successfully at $EFS_MOUNT_DIR"
+      break
+    fi
+  fi
+  if [ $i -lt 3 ]; then
+    echo "Mount attempt $i failed, retrying in 10 seconds..."
+    sleep 10
+  fi
+done
+
+# Verify mount and setup directory
+if [ "$MOUNT_SUCCESS" = true ]; then
+  # Create uploads directory with proper permissions
+  mkdir -p $EFS_MOUNT_DIR/uploads
+  chmod 777 $EFS_MOUNT_DIR/uploads
+  echo "EFS uploads directory created and configured"
+  
+  # Add to fstab for persistence across reboots
+  if ! grep -q "${efs_file_system_id}" /etc/fstab; then
+    echo "${efs_file_system_id}:/ $EFS_MOUNT_DIR efs _netdev,tls,iam 0 0" >> /etc/fstab
+    echo "Added EFS to /etc/fstab for automatic mounting"
+  fi
+else
+  echo "WARNING: EFS mount failed after 3 attempts, will use local storage"
+  mkdir -p /mnt/local-uploads/uploads
+  chmod 777 /mnt/local-uploads/uploads
+  EFS_MOUNT_DIR="/mnt/local-uploads"
+fi
 
 # Login to ECR
 echo "Logging into ECR..."
@@ -64,6 +110,9 @@ services:
       DATABASE_USERNAME: ${db_username}
       DATABASE_PASSWORD: ${db_password}
       GEMINI_API_KEY: ${gemini_api_key}
+      FILE_UPLOAD_DIR: /data/uploads
+    volumes:
+      - $EFS_MOUNT_DIR/uploads:/data/uploads
     restart: unless-stopped
 
   frontend:

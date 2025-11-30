@@ -11,6 +11,7 @@ import ReportForm from "@/components/ReportForm";
 import { apiService, Listing } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
+import { convertImageUrls } from "@/lib/utils";
 
 export default function ListingDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
@@ -94,26 +95,6 @@ export default function ListingDetail() {
     }
   };
 
-  // Helper function to convert image URLs to full URLs
-  const convertImageUrls = (imageUrls: string[] | null): string[] => {
-    if (!imageUrls) return [];
-    // Use the same API base as our apiService so environments remain consistent
-    const API_BASE = (import.meta.env.VITE_API_BASE_URL as string) || 'http://localhost:8080/api';
-    const IMAGE_BASE = API_BASE.replace(/\/api$/, '') + '/api/listings/images';
-
-    return imageUrls.map(url => {
-      // If it's already a full URL or data URL, return as is
-      if (typeof url === 'string' && (url.startsWith('http') || url.startsWith('data:'))) {
-        return url;
-      }
-
-      // If it's a path like '/uploads/...' or just a filename, normalize to the image endpoint
-      const segments = String(url || '').split('/');
-      const filename = segments[segments.length - 1];
-      if (!filename) return '';
-      return `${IMAGE_BASE}/${encodeURIComponent(filename)}`;
-    }).filter(Boolean) as string[];
-  };
 
   // Fetch listing data
   useEffect(() => {

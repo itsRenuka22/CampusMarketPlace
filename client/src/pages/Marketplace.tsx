@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Search, X } from "lucide-react";
 import { useState, useMemo, useEffect } from "react";
 import { apiService, Listing } from "@/services/api";
+import { convertImageUrls } from "@/lib/utils";
 
 export default function Marketplace() {
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -23,23 +24,6 @@ export default function Marketplace() {
     setMaxPrice(max);
   };
 
-  // Helper function to convert image URLs to full URLs
-  const convertImageUrls = (imageUrls: string[] | null): string[] => {
-    if (!imageUrls) return [];
-    
-    return imageUrls.map(url => {
-      // If it's already a full URL or data URL, return as is
-      if (url.startsWith('http') || url.startsWith('data:')) {
-        return url;
-      }
-      // If it's a file path, convert to full API URL
-      if (url.startsWith('/uploads/')) {
-        const filename = url.split('/uploads/')[1];
-        return `http://localhost:8080/api/listings/images/${filename}`;
-      }
-      return url;
-    });
-  };
 
   // Fetch listings from API or localStorage
   useEffect(() => {

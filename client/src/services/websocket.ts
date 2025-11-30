@@ -1,6 +1,7 @@
 import { Client } from '@stomp/stompjs';
 // @ts-ignore - SockJS doesn't have TypeScript definitions
 import SockJS from 'sockjs-client';
+import { getApiBaseUrl } from '@/lib/utils';
 
 export interface Message {
   id: string;
@@ -45,15 +46,21 @@ class WebSocketService {
 
     this.currentUserId = userId;
     this.reconnectAttempts = 0;
+    
+    // Construct WebSocket URL from API base URL
+    const apiBase = getApiBaseUrl();
+    const wsBase = apiBase.replace(/\/api$/, '').replace(/^https?/, 'http');
+    const wsUrl = `${wsBase}/ws`;
+    
     console.log('=== WEBSOCKET CONNECTION ATTEMPT ===');
     console.log('Attempting to connect WebSocket for user:', userId);
-    console.log('WebSocket URL: http://localhost:8080/ws');
+    console.log('WebSocket URL:', wsUrl);
 
     this.client = new Client({
       // STOMP heartbeat settings (ms) - keep short for responsiveness
       heartbeatIncoming: 5000,
       heartbeatOutgoing: 5000,
-      webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+      webSocketFactory: () => new SockJS(wsUrl),
       debug: (str) => {
         console.log('WebSocket Debug:', str);
       },

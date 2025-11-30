@@ -178,6 +178,56 @@ resource "aws_security_group" "rds" {
   tags = { Name = "campus-marketplace-rds-sg" }
 }
 
+resource "aws_security_group" "efs" {
+  name        = "campus-marketplace-efs-sg"
+  description = "EFS Security Group"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    from_port       = 2049
+    to_port         = 2049
+    protocol        = "tcp"
+    security_groups = [aws_security_group.ec2.id]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = { Name = "campus-marketplace-efs-sg" }
+}
+
+# -------------------------
+# EFS (Elastic File System) for shared image storage
+# -------------------------
+
+resource "aws_efs_file_system" "uploads" {
+  creation_token                  = "campus-marketplace-uploads"
+  performance_mode                = "generalPurpose"
+  throughput_mode               = "bursting"
+  encrypted                       = true
+  lifecycle_policy {
+    transition_to_ia = "AFTER_30_DAYS"
+  }
+
+  tags = { Name = "campus-marketplace-uploads" }
+}
+
+resource "aws_efs_mount_target" "private_1" {
+  file_system_id  = aws_efs_file_system.uploads.id
+  subnet_id       = aws_subnet.private_1.id
+  security_groups = [aws_security_group.efs.id]
+}
+
+resource "aws_efs_mount_target" "private_2" {
+  file_system_id  = aws_efs_file_system.uploads.id
+  subnet_id       = aws_subnet.private_2.id
+  security_groups = [aws_security_group.efs.id]
+}
+
 # -------------------------
 # RDS
 # -------------------------
@@ -326,6 +376,25 @@ resource "aws_iam_role_policy" "ec2_ecr" {
   })
 }
 
+resource "aws_iam_role_policy" "ec2_efs" {
+  name = "campus-marketplace-ec2-efs-policy"
+  role = aws_iam_role.ec2.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "elasticfilesystem:ClientMount",
+        "elasticfilesystem:ClientWrite",
+        "elasticfilesystem:ClientRootAccess",
+        "elasticfilesystem:DescribeMountTargets"
+      ]
+      Resource = aws_efs_file_system.uploads.arn
+    }]
+  })
+}
+
 # -------------------------
 # LAUNCH TEMPLATE (FIXED!)
 # -------------------------
@@ -356,6 +425,7 @@ resource "aws_launch_template" "main" {
     db_password             = var.db_password
     gemini_api_key          = var.gemini_api_key
     alb_dns_name            = aws_lb.main.dns_name
+    efs_file_system_id      = aws_efs_file_system.uploads.id
   }))
 
   tag_specifications {
@@ -464,4 +534,8 @@ output "alb_dns_name" {
 output "rds_endpoint" {
   value     = aws_db_instance.main.endpoint
   sensitive = true
+}
+
+output "efs_file_system_id" {
+  value = aws_efs_file_system.uploads.id
 }

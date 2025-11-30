@@ -29,6 +29,10 @@ terraform.rc
 *.key
 *.pem.key
 
+# Terraform plan files
+tfplan
+*.tfplan
+
 
 
 
