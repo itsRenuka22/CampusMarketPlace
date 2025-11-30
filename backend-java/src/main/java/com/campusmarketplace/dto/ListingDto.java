@@ -48,6 +48,8 @@ public class ListingDto {
     
     private List<String> imageUrls;
     
+    private Long viewCount;
+    
     // Constructors
     public ListingDto() {}
     
@@ -101,4 +103,7 @@ public class ListingDto {
     
     public List<String> getImageUrls() { return imageUrls; }
     public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls; }
+    
+    public Long getViewCount() { return viewCount; }
+    public void setViewCount(Long viewCount) { this.viewCount = viewCount; }
 }

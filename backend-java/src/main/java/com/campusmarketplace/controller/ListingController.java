@@ -120,6 +120,61 @@ public class ListingController {
                 .orElse(ResponseEntity.notFound().build());
     }
     
+    @PostMapping("/{id}/view")
+    public ResponseEntity<?> recordView(@PathVariable String id, 
+                                       Authentication authentication,
+                                       HttpServletRequest request) {
+        try {
+            String userId = null;
+            if (authentication != null) {
+                userId = authentication.getName();
+            }
+            
+            // Get IP address for anonymous user tracking
+            String ipAddress = getClientIpAddress(request);
+            
+            boolean viewRecorded = listingService.recordView(id, userId, ipAddress);
+            
+            if (viewRecorded) {
+                // Return updated listing with new view count
+                Optional<ListingDto> listing = listingService.getListingById(id);
+                return listing.map(ResponseEntity::ok)
+                        .orElse(ResponseEntity.notFound().build());
+            } else {
+                // View already recorded or listing not found, return current listing
+                Optional<ListingDto> listing = listingService.getListingById(id);
+                return listing.map(ResponseEntity::ok)
+                        .orElse(ResponseEntity.notFound().build());
+            }
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body("Error recording view: " + e.getMessage());
+        }
+    }
+    
+    /**
+     * Extract client IP address from request, handling proxies
+     */
+    private String getClientIpAddress(HttpServletRequest request) {
+        String ipAddress = request.getHeader("X-Forwarded-For");
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("X-Real-IP");
+        }
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("Proxy-Client-IP");
+        }
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("WL-Proxy-Client-IP");
+        }
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getRemoteAddr();
+        }
+        // Handle comma-separated IPs (from proxies)
+        if (ipAddress != null && ipAddress.contains(",")) {
+            ipAddress = ipAddress.split(",")[0].trim();
+        }
+        return ipAddress;
+    }
+    
     @GetMapping
     public ResponseEntity<Page<ListingDto>> getAllListings(
             @RequestParam(defaultValue = "0") int page,

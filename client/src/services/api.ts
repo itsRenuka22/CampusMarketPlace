@@ -30,6 +30,7 @@ export interface Listing {
   updatedAt: string;
   seller: User;
   imageUrls?: string[];
+  viewCount?: number;
 }
 
 export interface Message {
@@ -318,6 +319,12 @@ class ApiService {
 
   async getListingById(id: string): Promise<Listing> {
     return this.request<Listing>(`/listings/${id}`);
+  }
+
+  async recordListingView(id: string): Promise<Listing> {
+    return this.request<Listing>(`/listings/${id}/view`, {
+      method: 'POST',
+    });
   }
 
   async getAllListings(page: number = 0, size: number = 20, includeSold: boolean = false): Promise<{ content: Listing[]; totalElements: number; totalPages: number }> {

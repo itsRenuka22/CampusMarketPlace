@@ -109,6 +109,16 @@ export default function ListingDetail() {
         const listingData = await apiService.getListingById(listingId);
         setListing(listingData);
         
+        // Record view (this will increment count if user hasn't viewed before)
+        try {
+          const updatedListing = await apiService.recordListingView(listingId);
+          // Update listing with latest view count
+          setListing(updatedListing);
+        } catch (viewError) {
+          // If view recording fails, continue with original listing data
+          console.warn('Failed to record view:', viewError);
+        }
+        
         // Fetch related listings from the same category
         const relatedData = await apiService.getListingsByCategory(listingData.category, 0, 4);
         const relatedListingsArray = relatedData.content || relatedData;
@@ -414,7 +424,7 @@ export default function ListingDetail() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Eye className="w-4 h-4" />
-                  <span data-testid="text-views">{Math.floor(Math.random() * 200) + 50} views</span>
+                  <span data-testid="text-views">{listing.viewCount || 0} views</span>
                 </div>
               </div>
 
