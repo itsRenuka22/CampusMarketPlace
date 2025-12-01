@@ -283,7 +283,7 @@ export default function Messages() {
       return;
     }
     
-    console.log('Starting message polling every 6 seconds...');
+    console.log('Starting message polling every 4 seconds...');
     const interval = setInterval(async () => {
       try {
         const now = Date.now();
@@ -321,7 +321,7 @@ export default function Messages() {
           }
         }
       }
-    }, 6000); // Set to 6 seconds for optimal balance between responsiveness and server load
+    }, 4000); // Set to 4 seconds for near real-time message updates
     
     pollingIntervalRef.current = interval;
     setPollingInterval(interval);
