@@ -35,6 +35,20 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, @NonNull FilterChain filterChain) throws ServletException, IOException {
+        // Skip authentication for WebSocket upgrade requests and SockJS endpoints
+        // These need to pass through without token authentication to allow the handshake
+        String path = request.getRequestURI();
+        String connection = request.getHeader("Connection");
+        String upgrade = request.getHeader("Upgrade");
+        
+        // Allow WebSocket upgrade requests and SockJS endpoints without authentication
+        if (path != null && (path.startsWith("/ws") || 
+                             ("Upgrade".equalsIgnoreCase(connection) && "websocket".equalsIgnoreCase(upgrade)))) {
+            log.debug("TokenAuthenticationFilter: skipping authentication for WebSocket/SockJS request: {}", path);
+            filterChain.doFilter(request, response);
+            return;
+        }
+        
         String auth = request.getHeader("Authorization");
         if (auth != null && auth.startsWith("Bearer ")) {
             String token = auth.substring(7).trim();

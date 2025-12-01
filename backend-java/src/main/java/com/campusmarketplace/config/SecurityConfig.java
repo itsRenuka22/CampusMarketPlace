@@ -39,6 +39,15 @@ public class SecurityConfig {
             .authorizeHttpRequests(authz -> authz
                 // allow CORS preflight through without authentication
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                // WebSocket endpoints - must be allowed for SockJS handshake and fallbacks
+                // SockJS uses various transports: websocket, xhr, xhr_streaming, eventsource, htmlfile, jsonp
+                // Allow all HTTP methods (GET for upgrade, POST for SockJS fallbacks, etc.)
+                .requestMatchers(new AntPathRequestMatcher("/ws/**")).permitAll()
+                .requestMatchers(new AntPathRequestMatcher("/ws")).permitAll()
+                // Explicitly allow all methods for WebSocket endpoints
+                .requestMatchers(HttpMethod.GET, "/ws/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/ws/**").permitAll()
+                .requestMatchers(HttpMethod.PUT, "/ws/**").permitAll()
                 // use Ant-style request matchers to avoid MvcRequestMatcher/HandlerMappingIntrospector
                 // admin endpoints require ADMIN role
                 .requestMatchers(new AntPathRequestMatcher("/api/admin/**")).hasRole("ADMIN")
@@ -61,9 +70,13 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(Arrays.asList(allowedOrigins.split(",")));
-    configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        // Include WebSocket-related headers
         configuration.setAllowedHeaders(Arrays.asList("*"));
+        configuration.setExposedHeaders(Arrays.asList("*"));
         configuration.setAllowCredentials(true);
+        // Set max age for preflight requests
+        configuration.setMaxAge(3600L);
         
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

@@ -269,6 +269,9 @@ resource "aws_lb" "main" {
   security_groups    = [aws_security_group.alb.id]
   subnets            = [aws_subnet.public_1.id, aws_subnet.public_2.id]
 
+  # Increase idle timeout for WebSocket connections (default is 60s, max is 4000s)
+  idle_timeout = 3600 # 1 hour - allows long-lived WebSocket connections
+
   tags = { Name = "campus-marketplace-alb" }
 }
 
@@ -277,6 +280,16 @@ resource "aws_lb_target_group" "backend" {
   port     = 8080
   protocol = "HTTP"
   vpc_id   = aws_vpc.main.id
+
+  # Enable sticky sessions for WebSocket support (required for multi-instance deployments)
+  stickiness {
+    enabled         = true
+    type            = "lb_cookie"
+    cookie_duration = 86400 # 24 hours
+  }
+
+  # Increase deregistration delay to allow WebSocket connections to close gracefully
+  deregistration_delay = 30
 
   health_check {
     enabled             = true
