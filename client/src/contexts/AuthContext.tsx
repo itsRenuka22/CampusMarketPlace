@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { apiService, User } from '@/services/api';
 import { webSocketService } from '@/services/websocket';
 
@@ -20,10 +20,18 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const fetchingRef = useRef(false); // Prevent multiple simultaneous calls
 
   useEffect(() => {
     // Check for existing session on mount
     const checkAuth = async () => {
+      // Prevent multiple simultaneous calls
+      if (fetchingRef.current) {
+        console.log('AuthContext - Already fetching, skipping duplicate call');
+        return;
+      }
+      
+      fetchingRef.current = true;
       try {
         const storedUser = localStorage.getItem('currentUser');
         console.log('AuthContext - Checking stored user:', storedUser);
@@ -61,6 +69,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         console.warn('Error loading user session:', error);
         localStorage.removeItem('currentUser');
       } finally {
+        fetchingRef.current = false;
         setIsLoading(false);
       }
     };

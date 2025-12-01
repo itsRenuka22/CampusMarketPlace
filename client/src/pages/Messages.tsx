@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Search, Send } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
@@ -27,70 +27,49 @@ export default function Messages() {
   const [lastMessageCheck, setLastMessageCheck] = useState<Date>(new Date());
   const { user } = useAuth();
   const [, setLocation] = useLocation();
+  
+  // Use refs to prevent race conditions with polling intervals
+  const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const lastApiCallRef = useRef<number>(0);
 
   // Load conversations on component mount
   useEffect(() => {
     console.log('Messages page mounted, user:', user);
     loadConversations();
-    
-    
-    // Start initial polling to ensure we get messages even if WebSocket fails
-    const initialPolling = setInterval(async () => {
-      console.log('Initial polling for messages...');
-      await loadConversations();
-    }, 2000);
-    
-    // Stop initial polling after 10 seconds
-    setTimeout(() => {
-      clearInterval(initialPolling);
-      console.log('Initial polling stopped');
-    }, 10000);
-    
-    return () => clearInterval(initialPolling);
+    // Removed initial polling - WebSocket status check will handle fallback polling if needed
   }, []);
 
   // Connect to WebSocket when user is available
+  // TEMPORARILY DISABLED: WebSocket is causing 503 errors and server overload
+  // Using REST API + polling instead for now
   useEffect(() => {
     if (user?.id) {
-      console.log('Connecting to WebSocket for user:', user.id);
-      try {
-        webSocketService.connect(user.id);
-      } catch (error) {
-        console.error('Error connecting to WebSocket:', error);
+      // Temporarily disable WebSocket to reduce server load
+      // console.log('Connecting to WebSocket for user:', user.id);
+      // try {
+      //   webSocketService.connect(user.id);
+      // } catch (error) {
+      //   console.error('Error connecting to WebSocket:', error);
+      // }
+      
+      // Start polling immediately since WebSocket is disabled
+      console.log('WebSocket temporarily disabled, using polling for message delivery');
+      if (!pollingIntervalRef.current) {
+        startPolling();
       }
 
-      // Listen for WebSocket connection status changes
-      const handleConnectionStatusChange = (connected: boolean) => {
-        console.log('WebSocket connection status changed:', connected);
-        setIsWebSocketConnected(connected);
-        
-        if (!connected) {
-          console.log('WebSocket disconnected, starting polling fallback');
-          startPolling();
-        } else {
-          console.log('WebSocket connected, stopping polling');
-          stopPolling();
-        }
-      };
-
-      webSocketService.onConnectionStatusChange(handleConnectionStatusChange);
-
-      // Set up periodic connection status check as backup
-      const statusInterval = setInterval(() => {
-        const isConnected = webSocketService.getConnectionStatus();
-        setIsWebSocketConnected(isConnected);
-        
-        // If WebSocket is not connected, start polling as fallback
-        if (!isConnected) {
-          console.log('WebSocket disconnected, starting polling fallback');
-          startPolling();
-        } else {
-          console.log('WebSocket connected, stopping polling');
-          stopPolling();
-        }
-      }, 5000);
+      // WebSocket listeners temporarily disabled
+      // const handleConnectionStatusChange = (connected: boolean) => {
+      //   ...
+      // };
+      // webSocketService.onConnectionStatusChange(handleConnectionStatusChange);
       
-      // Listen for real-time messages
+      // Status check interval disabled - polling handles everything now
+      // const statusInterval = setInterval(() => { ... }, 30000);
+      
+      // WebSocket message handler temporarily disabled - using polling instead
+      // Messages will be received via polling every 15 seconds
+      /*
       const handleMessage = (message: WebSocketMessage) => {
         console.log('=== WEBSOCKET MESSAGE RECEIVED ===');
         console.log('WebSocket message received:', message);
@@ -241,29 +220,59 @@ export default function Messages() {
           ));
         }
       };
+      */
 
-      webSocketService.onMessage(handleMessage);
-      
+      // WebSocket handlers disabled
+      // webSocketService.onMessage(handleMessage);
+      // webSocketService.onConnectionStatusChange(handleConnectionStatusChange);
 
       // Cleanup on unmount
       return () => {
-        webSocketService.removeMessageCallback(handleMessage);
-        webSocketService.removeConnectionStatusCallback(handleConnectionStatusChange);
-        clearInterval(statusInterval);
+        // WebSocket cleanup disabled
+        // webSocketService.removeMessageCallback(handleMessage);
+        // webSocketService.removeConnectionStatusCallback(handleConnectionStatusChange);
+        // clearInterval(statusInterval);
         stopPolling();
+        // Clear refs on cleanup
+        if (pollingIntervalRef.current) {
+          clearInterval(pollingIntervalRef.current);
+          pollingIntervalRef.current = null;
+        }
       };
     }
   }, [user?.id]);
 
-  // Polling functions
-  const startPolling = () => {
-    if (pollingInterval) return; // Already polling
+  // Polling functions with useRef to prevent race conditions
+  // Define stopPolling first to avoid circular dependency
+  const stopPolling = useCallback(() => {
+    if (pollingIntervalRef.current) {
+      console.log('Stopping message polling...');
+      clearInterval(pollingIntervalRef.current);
+      pollingIntervalRef.current = null;
+      setPollingInterval(null);
+    }
+  }, []);
+
+  const startPolling = useCallback(() => {
+    // Use ref to check if already polling (avoids state race conditions)
+    if (pollingIntervalRef.current) {
+      console.log('Polling already active, skipping');
+      return;
+    }
     
-    console.log('Starting message polling every 2 seconds...');
+    console.log('Starting message polling every 10 seconds...');
     const interval = setInterval(async () => {
       try {
+        const now = Date.now();
+        // Throttling: Don't make API calls if one was made in the last 5 seconds
+        if (now - lastApiCallRef.current < 5000) {
+          console.log('Throttling: skipping poll, too soon after last call');
+          return;
+        }
+        
         console.log('Polling for new messages...');
-        const previousCheck = lastMessageCheck;
+        lastApiCallRef.current = now;
+        
         const currentCheck = new Date();
         setLastMessageCheck(currentCheck);
         
@@ -275,23 +284,25 @@ export default function Messages() {
           await loadMessages(selectedConversation);
         }
         
-        // Check for new messages since last check
-        await checkForNewMessages(previousCheck, currentCheck);
-      } catch (error) {
+        // Removed checkForNewMessages call - redundant with loadConversations
+      } catch (error: any) {
         console.warn('Polling error:', error);
+        // Stop polling on server errors to prevent crash
+        if (error?.status === 429 || (error?.status && error.status >= 500)) {
+          console.error('Server error detected, stopping polling to prevent crash');
+          // Clear interval directly to avoid circular dependency
+          if (pollingIntervalRef.current) {
+            clearInterval(pollingIntervalRef.current);
+            pollingIntervalRef.current = null;
+            setPollingInterval(null);
+          }
+        }
       }
-    }, 2000); // Poll every 2 seconds as requested
+    }, 15000); // Increased from 10000ms to 15000ms (15 seconds) to further reduce server load
     
+    pollingIntervalRef.current = interval;
     setPollingInterval(interval);
-  };
-
-  const stopPolling = () => {
-    if (pollingInterval) {
-      console.log('Stopping message polling...');
-      clearInterval(pollingInterval);
-      setPollingInterval(null);
-    }
-  };
+  }, [selectedConversation]);
 
   // Check for new messages during polling
   const checkForNewMessages = async (previousCheck: Date, currentCheck: Date) => {
@@ -819,27 +830,81 @@ export default function Messages() {
             : conv
         ));
 
+        const messageContent = newMessage.trim();
         setNewMessage("");
         
-        // Send message via WebSocket for real-time delivery to other user
-        // The WebSocket controller handles both real-time delivery AND persistence
-        console.log('Sending WebSocket message:', {
-          senderId: user.id,
-          receiverId: conversation.otherUserId || conversation.userId,
-          content: newMessage.trim(),
-          listingId: conversation.listingId
-        });
-        webSocketService.sendMessage(
-          user.id,
-          conversation.otherUserId || conversation.userId,
-          newMessage.trim(),
-          conversation.listingId
-        );
+        // ALWAYS send via REST API first (reliable, ensures message is saved)
+        let messageSent = false;
+        try {
+          console.log('Sending message via REST API:', {
+            receiverId: conversation.otherUserId || conversation.userId,
+            content: messageContent,
+            listingId: conversation.listingId
+          });
+          
+          const savedMessage = await apiService.sendMessage(
+            conversation.otherUserId || conversation.userId,
+            messageContent,
+            conversation.listingId
+          );
+          
+          console.log('Message sent via REST API successfully:', savedMessage);
+          messageSent = true;
+          
+          // Replace temporary message with real message from server
+          setAllMessages(prev => prev.map(msg => 
+            msg.id === messageId ? { ...savedMessage } : msg
+          ));
+          setMessages(prev => prev.map(msg => 
+            msg.id === messageId ? { ...savedMessage } : msg
+          ));
+          
+        } catch (apiError: any) {
+          console.error('Failed to send message via REST API:', apiError);
+          
+          // Remove the optimistic message from UI since it failed
+          setAllMessages(prev => prev.filter(msg => msg.id !== messageId));
+          setMessages(prev => prev.filter(msg => msg.id !== messageId));
+          
+          // Revert conversation update
+          setConversations(prev => prev.map(conv => 
+            conv.id === selectedConversation 
+              ? { ...conv, lastMessage: conv.lastMessage || '' }
+              : conv
+          ));
+          
+          toast({
+            title: "Error",
+            description: apiError?.message || "Failed to send message. Please try again.",
+            variant: "destructive",
+          });
+          return; // Stop here if REST API failed
+        }
         
-        toast({
-          title: "Message Sent",
-          description: "Your message has been sent successfully",
-        });
+        // Also try WebSocket for real-time delivery (optional, REST already saved it)
+        if (messageSent && webSocketService.getConnectionStatus()) {
+          console.log('WebSocket connected, also sending via WebSocket for real-time delivery');
+          try {
+            webSocketService.sendMessage(
+              user.id,
+              conversation.otherUserId || conversation.userId,
+              messageContent,
+              conversation.listingId
+            );
+          } catch (wsError) {
+            console.warn('WebSocket send failed, but message already saved via REST API:', wsError);
+            // Don't show error to user - message was already sent successfully via REST
+          }
+        } else if (messageSent) {
+          console.log('WebSocket not connected, message already sent via REST API');
+        }
+        
+        if (messageSent) {
+          toast({
+            title: "Message Sent",
+            description: "Your message has been sent successfully",
+          });
+        }
       } catch (error) {
         console.warn('Failed to send message:', error);
         

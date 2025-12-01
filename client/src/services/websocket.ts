@@ -32,6 +32,7 @@ class WebSocketService {
   private maxReconnectAttempts = 5;
   private reconnectInterval: NodeJS.Timeout | null = null;
   private connectionStatusCallbacks: ((status: boolean) => void)[] = [];
+  private shouldStopReconnecting = false; // Flag to stop reconnection after too many failures
 
   connect(userId: string) {
     if (this.isConnected && this.currentUserId === userId) {
@@ -48,8 +49,22 @@ class WebSocketService {
     this.reconnectAttempts = 0;
     
     // Construct WebSocket URL from API base URL
+    // Convert https:// to wss:// and http:// to ws:// for proper WebSocket protocol
     const apiBase = getApiBaseUrl();
-    const wsBase = apiBase.replace(/\/api$/, '').replace(/^https?/, 'http');
+    let wsBase = apiBase.replace(/\/api$/, '');
+    
+    // Handle relative URLs (e.g., "/api" -> use window.location)
+    if (wsBase.startsWith('/')) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsBase = `${protocol}//${window.location.host}`;
+    } else {
+      // Replace protocol: https -> wss, http -> ws
+      if (wsBase.startsWith('https://')) {
+        wsBase = wsBase.replace(/^https:/, 'wss:');
+      } else if (wsBase.startsWith('http://')) {
+        wsBase = wsBase.replace(/^http:/, 'ws:');
+      }
+    }
     const wsUrl = `${wsBase}/ws`;
     
     console.log('=== WEBSOCKET CONNECTION ATTEMPT ===');
@@ -68,6 +83,7 @@ class WebSocketService {
         console.log('WebSocket connected successfully:', frame);
         this.isConnected = true;
         this.reconnectAttempts = 0;
+        this.shouldStopReconnecting = false; // Reset flag on successful connection
         this.notifyConnectionStatus(true);
         
         // Subscribe to user-specific messages
@@ -137,13 +153,22 @@ class WebSocketService {
   }
 
   private scheduleReconnect(userId: string) {
+    // Stop reconnecting if we've given up
+    if (this.shouldStopReconnecting) {
+      console.log('WebSocket reconnection disabled after too many failures - relying on polling instead');
+      return;
+    }
+    
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.log('Max reconnection attempts reached, stopping reconnection');
+      console.log('Max reconnection attempts reached, disabling WebSocket reconnection - relying on polling instead');
+      this.shouldStopReconnecting = true;
       return;
     }
 
     this.reconnectAttempts++;
-    const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts), 30000); // Exponential backoff, max 30s
+    // Increased delay significantly - start with 10 seconds, max 60 seconds
+    // This reduces server load from constant reconnection attempts
+    const delay = Math.min(10000 * this.reconnectAttempts, 60000); // 10s, 20s, 30s, 40s, 50s, 60s max
     
     console.log(`Scheduling reconnection attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts} in ${delay}ms`);
     
