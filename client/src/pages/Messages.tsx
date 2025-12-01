@@ -32,6 +32,29 @@ export default function Messages() {
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const lastApiCallRef = useRef<number>(0);
 
+  // Helper function to parse Spring Boot LocalDateTime correctly
+  // Spring Boot LocalDateTime has no timezone, so we parse it as UTC and convert to local
+  const parseMessageTime = useCallback((createdAt: string): Date => {
+    if (!createdAt) return new Date();
+    
+    // Handle ISO string format: "2025-12-01T01:10:53.387716" (Spring Boot LocalDateTime)
+    // Spring Boot LocalDateTime has no timezone, treat as UTC and convert to local
+    const match = createdAt.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?/);
+    if (match) {
+      const year = parseInt(match[1], 10);
+      const month = parseInt(match[2], 10) - 1; // Convert to 0-indexed
+      const day = parseInt(match[3], 10);
+      const hour = parseInt(match[4], 10);
+      const minute = parseInt(match[5], 10);
+      const second = parseInt(match[6], 10);
+      // Parse as UTC, then JavaScript will convert to local time for display
+      return new Date(Date.UTC(year, month, day, hour, minute, second));
+    }
+    
+    // Fallback: try parsing as-is (for ISO strings with timezone)
+    return new Date(createdAt);
+  }, []);
+
   // Load conversations on component mount
   useEffect(() => {
     console.log('Messages page mounted, user:', user);
@@ -199,7 +222,7 @@ export default function Messages() {
             id: conversationId,
             name: message.sender.fullName,
             lastMessage: message.content,
-            time: new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            time: parseMessageTime(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
             unread: 1, // Receiver gets unread count
             listingTitle: message.listingId ? 'Listing' : 'General Chat',
             avatar: message.sender.fullName.charAt(0).toUpperCase(),
@@ -213,7 +236,7 @@ export default function Messages() {
               ? { 
                   ...conv, 
                   lastMessage: message.content, 
-                  time: new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  time: parseMessageTime(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true }),
                   unread: conv.unread + 1 // Only increment unread for receiver
                 }
               : conv
@@ -260,7 +283,7 @@ export default function Messages() {
       return;
     }
     
-    console.log('Starting message polling every 10 seconds...');
+    console.log('Starting message polling every 6 seconds...');
     const interval = setInterval(async () => {
       try {
         const now = Date.now();
@@ -298,7 +321,7 @@ export default function Messages() {
           }
         }
       }
-    }, 15000); // Increased from 10000ms to 15000ms (15 seconds) to further reduce server load
+    }, 6000); // Set to 6 seconds for optimal balance between responsiveness and server load
     
     pollingIntervalRef.current = interval;
     setPollingInterval(interval);
@@ -852,6 +875,18 @@ export default function Messages() {
           messageSent = true;
           
           // Replace temporary message with real message from server
+          // Log to verify timestamp replacement
+          console.log('Replacing optimistic message with server response:', {
+            optimisticId: messageId,
+            serverMessage: savedMessage,
+            serverCreatedAt: savedMessage.createdAt,
+            parsedTime: parseMessageTime(savedMessage.createdAt).toLocaleTimeString([], { 
+              hour: '2-digit', 
+              minute: '2-digit',
+              hour12: true 
+            })
+          });
+          
           setAllMessages(prev => prev.map(msg => 
             msg.id === messageId ? { ...savedMessage } : msg
           ));
@@ -1051,14 +1086,21 @@ export default function Messages() {
                 
                 {messages.map((msg) => {
                   const isMe = msg.sender.id === user?.id;
-                  const time = new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                  // Use helper function to parse Spring Boot LocalDateTime correctly
+                  const time = parseMessageTime(msg.createdAt).toLocaleTimeString([], { 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    hour12: true // Ensure 12-hour format with AM/PM
+                  });
                   console.log('Rendering message:', {
                     id: msg.id,
                     content: msg.content,
                     senderId: msg.sender.id,
                     receiverId: msg.receiver.id,
                     isMe: isMe,
-                    user: user?.id
+                    user: user?.id,
+                    createdAt: msg.createdAt,
+                    parsedTime: time
                   });
                   
                   return (
