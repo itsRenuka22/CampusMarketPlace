@@ -10,6 +10,7 @@ import com.campusmarketplace.repository.UserRepository;
 import com.campusmarketplace.repository.ListingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -31,6 +32,8 @@ public class MessageController {
     private ListingRepository listingRepository;
     @Autowired
     private com.campusmarketplace.service.StatsPublisher statsPublisher;
+    @Autowired
+    private SimpMessagingTemplate messagingTemplate;
 
     @PostMapping
     public ResponseEntity<MessageDto> sendMessage(@RequestBody Map<String, String> request) {
@@ -69,9 +72,28 @@ public class MessageController {
             }
 
             Message savedMessage = messageRepository.save(message);
+            
+            // Convert to DTO
+            MessageDto dto = convertToDto(savedMessage);
+            
+            // Send WebSocket notification to receiver for real-time delivery
+            // This ensures receivers get instant notifications even when messages are sent via REST API
+            try {
+                System.out.println("Sending WebSocket notification to receiver: " + receiverId);
+                messagingTemplate.convertAndSendToUser(
+                    receiverId,
+                    "/queue/messages",
+                    dto
+                );
+                System.out.println("WebSocket notification sent successfully");
+            } catch (Exception e) {
+                System.out.println("Failed to send WebSocket notification (non-critical): " + e.getMessage());
+                // Don't fail the REST request if WebSocket fails - message is already saved
+            }
+            
             // publish a stats update for "messages today"
             try { statsPublisher.publishCurrentStatsSilently(); } catch (Exception ignored) {}
-            return ResponseEntity.ok(convertToDto(savedMessage));
+            return ResponseEntity.ok(dto);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
