@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocation } from 'wouter';
 import { ChatMessage } from '../../hooks/useChatbot';
 import { ListingResultCard } from './ListingResultCard';
 import { cn } from '../../lib/utils';
@@ -10,8 +11,33 @@ interface ChatbotMessageProps {
 }
 
 export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: ChatbotMessageProps) {
+  const [, setLocation] = useLocation();
   const isUser = message.role === 'user';
   const isAssistant = message.role === 'assistant';
+
+  // Handle special suggestion clicks that should navigate instead of sending as messages
+  const handleSuggestionClick = (suggestion: string) => {
+    // Check for navigation-specific suggestions
+    if (suggestion === 'Go to login page' || suggestion.toLowerCase().includes('login')) {
+      setLocation('/login');
+      return;
+    }
+    if (suggestion === 'Create an account' || suggestion.toLowerCase().includes('create') || suggestion.toLowerCase().includes('sign up')) {
+      setLocation('/signup');
+      return;
+    }
+    if (suggestion === 'Tell me more about Campus Marketplace' || suggestion.toLowerCase().includes('tell me more')) {
+      // Scroll to top or navigate to home page
+      setLocation('/');
+      // Scroll to top after navigation
+      setTimeout(() => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 100);
+      return;
+    }
+    // For other suggestions, use the default handler
+    onSuggestionClick?.(suggestion);
+  };
 
   return (
     <div className={cn(
@@ -59,7 +85,7 @@ export function ChatbotMessage({ message, onSuggestionClick, onListingClick }: C
               <button
                 key={index}
                 className="px-3 py-1.5 bg-accent text-accent-foreground text-xs rounded-full hover:bg-accent/80 transition-colors border border-accent-border hover-elevate"
-                onClick={() => onSuggestionClick?.(suggestion)}
+                onClick={() => handleSuggestionClick(suggestion)}
               >
                 {suggestion}
               </button>

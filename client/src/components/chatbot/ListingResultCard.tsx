@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLocation } from 'wouter';
 import { ListingSearchResult } from '../../lib/chatbot-api';
-import { cn } from '../../lib/utils';
+import { cn, getApiBaseUrl } from '../../lib/utils';
 
 interface ListingResultCardProps {
   listing: ListingSearchResult;
@@ -38,6 +38,30 @@ export function ListingResultCard({
     }).format(price);
   };
 
+  // Convert image URL to full URL if it's a relative path
+  const getImageUrl = (imageUrl?: string): string | undefined => {
+    if (!imageUrl) return undefined;
+    
+    // If it's already a full URL or data URL, return as is
+    if (imageUrl.startsWith('http') || imageUrl.startsWith('data:')) {
+      return imageUrl;
+    }
+
+    // Convert relative path to full URL
+    const API_BASE = getApiBaseUrl();
+    const IMAGE_BASE = API_BASE.replace(/\/api$/, '') + '/api/listings/images';
+    
+    // Extract filename from path (handles both /uploads/... and just filename)
+    const segments = imageUrl.split('/');
+    const filename = segments[segments.length - 1];
+    
+    if (!filename) return undefined;
+    
+    return `${IMAGE_BASE}/${encodeURIComponent(filename)}`;
+  };
+
+  const displayImageUrl = getImageUrl(listing.imageUrl);
+
   const getConditionColor = (condition: string) => {
     switch (condition) {
       case 'NEW':
@@ -68,19 +92,26 @@ export function ListingResultCard({
       <div className="flex gap-3">
         {/* Image */}
         <div className="w-16 h-16 bg-muted rounded-lg flex-shrink-0 overflow-hidden">
-          {listing.imageUrl ? (
+          {displayImageUrl ? (
             <img
-              src={listing.imageUrl}
+              src={displayImageUrl}
               alt={listing.title}
               className="w-full h-full object-cover"
+              onError={(e) => {
+                // Hide image on error and show placeholder
+                e.currentTarget.style.display = 'none';
+                const placeholder = e.currentTarget.nextElementSibling as HTMLElement;
+                if (placeholder) {
+                  placeholder.style.display = 'flex';
+                }
+              }}
             />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-          )}
+          ) : null}
+          <div className={`w-full h-full ${displayImageUrl ? 'hidden' : 'flex'} items-center justify-center text-muted-foreground`}>
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
         </div>
         
         {/* Content */}

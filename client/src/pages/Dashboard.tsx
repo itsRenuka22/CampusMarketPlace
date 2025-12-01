@@ -258,7 +258,7 @@ export default function Dashboard() {
     }
   };
 
-  const handleSubmit = async (isDraft = false) => {
+  const handleSubmit = async () => {
     if (!validateForm()) {
       toast({
         title: "Validation Error",
@@ -278,7 +278,7 @@ export default function Dashboard() {
         category: category,
         condition: condition,
         location: location,
-        status: isDraft ? "DRAFT" : "ACTIVE",
+        status: "ACTIVE",
         sellerId: user?.id, // Pass the current user's ID
         imageUrls: [] // Will be handled by the file upload endpoint
       };
@@ -304,7 +304,7 @@ export default function Dashboard() {
         listingCreated = true;
         toast({
           title: "Success!",
-          description: isDraft ? "Listing saved as draft" : "Listing published successfully",
+          description: "Listing published successfully",
         });
       } catch (apiError: any) {
         // Check if the error is due to suspension or deletion
@@ -345,7 +345,7 @@ export default function Dashboard() {
 
         toast({
           title: "Success!",
-          description: isDraft ? "Listing saved as draft (offline mode)" : "Listing published successfully (offline mode)",
+          description: "Listing published successfully (offline mode)",
         });
       }
 
@@ -1145,27 +1145,15 @@ export default function Dashboard() {
                         </Button>
                       </>
                     ) : (
-                      <>
-                        <Button
-                          className="flex-1"
-                          size="lg"
-                          onClick={() => handleSubmit(false)}
-                          disabled={isSubmitting || user?.suspended || user?.deleted}
-                          data-testid="button-publish"
-                        >
-                          {isSubmitting ? "Publishing..." : "Publish Listing"}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          className="flex-1"
-                          size="lg"
-                          onClick={() => handleSubmit(true)}
-                          disabled={isSubmitting || user?.suspended || user?.deleted}
-                          data-testid="button-save-draft"
-                        >
-                          {isSubmitting ? "Saving..." : "Save as Draft"}
-                        </Button>
-                      </>
+                      <Button
+                        className="w-full"
+                        size="lg"
+                        onClick={handleSubmit}
+                        disabled={isSubmitting || user?.suspended || user?.deleted}
+                        data-testid="button-publish"
+                      >
+                        {isSubmitting ? "Publishing..." : "Publish Listing"}
+                      </Button>
                     )}
                   </div>
                 </CardContent>

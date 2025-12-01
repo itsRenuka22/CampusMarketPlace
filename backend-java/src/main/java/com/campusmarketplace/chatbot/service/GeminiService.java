@@ -287,12 +287,15 @@ public class GeminiService {
             - Extract limits: "under $500", "below $300", "less than $100", "up to $200"
             - Extract minimums: "over $50", "above $100", "more than $200", "at least $50"
             - Extract approximate: "around $100", "about $200" (use ±20% range)
+            - Extract free items: "free", "free items", "zero dollars", "$0" → set maxPrice=0, minPrice=0
 
             Examples:
             - "Do you have a used textbook for CMPE 202?" → search_listings with keywords=["textbook"], courseCode="CMPE202", condition="GOOD"
             - "laptop under $500" → search_listings with keywords=["laptop"], category="electronics", maxPrice=500
             - "show me furniture between $50 and $200" → search_listings with keywords=["furniture"], category="furniture", minPrice=50, maxPrice=200
             - "entertainment items around $100" → search_listings with category="entertainment", minPrice=80, maxPrice=120
+            - "show me free items" → search_listings with maxPrice=0, minPrice=0
+            - "free textbooks" → search_listings with keywords=["textbook"], maxPrice=0, minPrice=0
             - "hello" → greeting_response
             - "stuff" → clarification_needed (too vague)
             - "show me only items under $100" → refine_search with refinement_type="filter_price", new_max_price=100
