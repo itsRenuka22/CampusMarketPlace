@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Shield, AlertTriangle, CheckCircle, Clock, FileText, Plus, Filter } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLocation } from "wouter";
-import { apiService, Report, ModerationAction } from "@/services/api";
+import { apiService, Report, ModerationAction, Listing, User } from "@/services/api";
 import { toast } from "@/hooks/use-toast";
 import { Toaster } from "@/components/ui/toaster";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,8 @@ export default function AdminReports() {
   const [submitNotes, setSubmitNotes] = useState('');
   const [submitEvidenceUrl, setSubmitEvidenceUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  // Store listing and user details for reports
+  const [reportDetails, setReportDetails] = useState<Record<number, { listing?: Listing; reporter?: User }>>({});
 
   // Redirect non-admin users (wait for auth to finish loading first)
   useEffect(() => {
@@ -94,6 +96,53 @@ export default function AdminReports() {
     }
   }, [view, isAdmin, isLoading]);
 
+  // Fetch listing and user details for reports
+  useEffect(() => {
+    const loadReportDetails = async () => {
+      if (!reports || reports.length === 0) return;
+
+      const details: Record<number, { listing?: Listing; reporter?: User }> = {};
+      
+      // Fetch details for all reports in parallel
+      const promises = reports.map(async (report) => {
+        const reportDetail: { listing?: Listing; reporter?: User } = {};
+        
+        // Fetch listing details
+        if (report.listingId) {
+          try {
+            const listing = await apiService.getListingById(String(report.listingId));
+            reportDetail.listing = listing;
+          } catch (err) {
+            console.warn(`Failed to load listing ${report.listingId}:`, err);
+          }
+        }
+        
+        // Fetch reporter details
+        if (report.userId) {
+          try {
+            const reporter = await apiService.getUserById(String(report.userId));
+            reportDetail.reporter = reporter;
+          } catch (err) {
+            console.warn(`Failed to load user ${report.userId}:`, err);
+          }
+        }
+        
+        return { reportId: report.id, detail: reportDetail };
+      });
+
+      const results = await Promise.all(promises);
+      results.forEach(({ reportId, detail }) => {
+        details[reportId] = detail;
+      });
+
+      setReportDetails(details);
+    };
+
+    if (!isLoading && isAdmin && reports.length > 0) {
+      loadReportDetails();
+    }
+  }, [reports, isAdmin, isLoading]);
+
   const handleReportAction = async () => {
     if (!selectedReport) return;
 
@@ -115,7 +164,7 @@ export default function AdminReports() {
       setSelectedReport(null);
       setAdminNotes('');
       await loadReports(); // Refresh the list
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error processing report:', error);
         const status = error?.status || error?.response?.status;
         let msg = 'Failed to process report. Please try again.';
@@ -278,7 +327,12 @@ export default function AdminReports() {
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {reports.map((report) => (
+                  {reports.map((report) => {
+                    const details = reportDetails[report.id];
+                    const listingName = details?.listing?.title || `Listing ${report.listingId}`;
+                    const reporterName = details?.reporter?.fullName || details?.reporter?.email || `User ${report.userId}`;
+                    
+                    return (
                     <Card key={report.id} className="border-l-4 border-l-red-500 transition-opacity duration-200 ease-in-out">
                       <CardContent className="p-4">
                         <div className="flex items-start justify-between">
@@ -291,8 +345,8 @@ export default function AdminReports() {
                               </span>
                             </div>
                             <div className="space-y-1">
-                              <p className="font-medium">Listing ID: {report.listingId}</p>
-                              <p className="text-sm text-muted-foreground">Reported by User ID: {report.userId}</p>
+                              <p className="font-medium">Listing: {listingName}</p>
+                              <p className="text-sm text-muted-foreground">Reported by: {reporterName}</p>
                               {report.notes && (
                                 <p className="text-sm">{report.notes}</p>
                               )}
@@ -370,7 +424,8 @@ export default function AdminReports() {
                         </div>
                       </CardContent>
                     </Card>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
@@ -550,7 +605,7 @@ export default function AdminReports() {
                     // refresh reports
                     setFilter('ALL');
                     await loadReports();
-                  } catch (err) {
+                  } catch (err: any) {
                     console.error('Submit report failed', err);
                     const msg = err?.message || (err?.body?.message) || 'Failed to submit report';
                     toast({ title: 'Error', description: msg, variant: 'destructive' });

@@ -69,7 +69,7 @@ export default function AdminListings() {
                   <table className="w-full table-auto text-sm">
                     <thead>
                       <tr className="text-left">
-                        <th className="px-4 py-2">ID</th>
+                        <th className="px-4 py-2">#</th>
                         <th className="px-4 py-2">Title</th>
                         <th className="px-4 py-2">Price</th>
                         <th className="px-4 py-2">Seller</th>
@@ -78,9 +78,9 @@ export default function AdminListings() {
                       </tr>
                     </thead>
                     <tbody>
-                      {listings.map((l) => (
+                      {listings.map((l, index) => (
                         <tr key={l.id} className="border-t">
-                          <td className="px-4 py-2">{l.id}</td>
+                          <td className="px-4 py-2">{index + 1}</td>
                           <td className="px-4 py-2">{l.title}</td>
                           <td className="px-4 py-2">{l.price === 0 ? 'FREE' : `$${l.price.toFixed(2)}`}</td>
                           <td className="px-4 py-2">{l.seller?.fullName || l.seller?.username || 'Unknown'}</td>
