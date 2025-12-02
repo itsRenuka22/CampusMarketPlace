@@ -71,7 +71,10 @@ export default function Marketplace() {
 
     // Filter for free items only if showFreeOnly is true
     if (showFreeOnly) {
-      filtered = filtered.filter(listing => listing.price === 0);
+      filtered = filtered.filter(listing => {
+        const price = typeof listing.price === 'number' ? listing.price : parseFloat(String(listing.price));
+        return price === 0 || isNaN(price);
+      });
     }
 
     // Filter by price range

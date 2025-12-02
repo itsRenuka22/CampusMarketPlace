@@ -20,6 +20,7 @@ public class QueryExtractionService {
     private static final Pattern PRICE_UNDER_PATTERN = Pattern.compile("(?:under|below|less than)\\s*\\$?(\\d+(?:\\.\\d{2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRICE_OVER_PATTERN = Pattern.compile("(?:over|above|more than)\\s*\\$?(\\d+(?:\\.\\d{2})?)", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRICE_AROUND_PATTERN = Pattern.compile("(?:around|about)\\s*\\$?(\\d+(?:\\.\\d{2})?)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PRICE_FREE_PATTERN = Pattern.compile("\\b(?:free|zero|\\$0|0\\s*\\$)\\b", Pattern.CASE_INSENSITIVE);
     
     // Synonyms mapping
     private static final Map<String, List<String>> SYNONYMS = Map.of(
@@ -135,6 +136,13 @@ public class QueryExtractionService {
                 price.subtract(tolerance),
                 price.add(tolerance)
             );
+        }
+        
+        // Check for "free" pattern - items with price = 0
+        Matcher freeMatcher = PRICE_FREE_PATTERN.matcher(lowerText);
+        if (freeMatcher.find()) {
+            // Free items have price = 0, so set both min and max to 0
+            return new PriceRange(BigDecimal.ZERO, BigDecimal.ZERO);
         }
         
         // Check for single price

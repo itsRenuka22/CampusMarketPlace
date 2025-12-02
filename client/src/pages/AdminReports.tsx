@@ -25,7 +25,7 @@ export default function AdminReports() {
   const [auditActions, setAuditActions] = useState<ModerationAction[]>([]);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [actionDialogOpen, setActionDialogOpen] = useState(false);
-  const [actionType, setActionType] = useState<'dismiss' | 'resolve' | 'remove'>('dismiss');
+  const [actionType, setActionType] = useState<'resolve' | 'remove'>('resolve');
   const [adminNotes, setAdminNotes] = useState('');
   const [processingReportId, setProcessingReportId] = useState<number | null>(null);
   // Submit report dialog state
@@ -101,10 +101,7 @@ export default function AdminReports() {
     setProcessingReportId(reportId);
 
     try {
-      if (actionType === 'dismiss') {
-        await apiService.dismissReport(reportId);
-        toast({ title: "Report Dismissed", description: "The report has been dismissed successfully." });
-      } else if (actionType === 'resolve') {
+      if (actionType === 'resolve') {
         await apiService.resolveReport(reportId);
         toast({ title: "Report Resolved", description: "The report has been resolved successfully." });
       } else if (actionType === 'remove') {
@@ -244,13 +241,6 @@ export default function AdminReports() {
                     Open
                   </Button>
                   <Button
-                    variant={filter === "UNDER_REVIEW" ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setFilter("UNDER_REVIEW")}
-                  >
-                    Under Review
-                  </Button>
-                  <Button
                     variant={filter === "RESOLVED" ? "default" : "outline"}
                     size="sm"
                     onClick={() => setFilter("RESOLVED")}
@@ -351,18 +341,6 @@ export default function AdminReports() {
                             {(report.status === 'OPEN' || report.status === 'PENDING') && (
                               <>
                                 <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setSelectedReport(report);
-                                    setActionType('dismiss');
-                                    setActionDialogOpen(true);
-                                  }}
-                                  disabled={processingReportId === report.id}
-                                >
-                                  {processingReportId === report.id ? 'Processing...' : 'Dismiss'}
-                                </Button>
-                                <Button
                                   variant="default"
                                   size="sm"
                                   onClick={() => {
@@ -442,12 +420,10 @@ export default function AdminReports() {
         <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {actionType === 'dismiss' ? 'Dismiss Report' : actionType === 'resolve' ? 'Resolve Report' : 'Remove Posting'}
+                {actionType === 'resolve' ? 'Resolve Report' : 'Remove Posting'}
               </DialogTitle>
               <DialogDescription>
-                {actionType === 'dismiss' 
-                  ? 'Are you sure you want to dismiss this report? This action cannot be undone.'
-                  : actionType === 'resolve' ? 'Are you sure you want to resolve this report? This will mark it as completed.'
+                {actionType === 'resolve' ? 'Are you sure you want to resolve this report? This will mark it as completed.'
                   : 'Are you sure you want to remove the associated listing? This will mark the listing as deleted.'
                 }
               </DialogDescription>
@@ -473,11 +449,11 @@ export default function AdminReports() {
                 Cancel
               </Button>
               <Button
-                variant={actionType === 'dismiss' ? 'outline' : actionType === 'remove' ? 'destructive' : 'default'}
+                variant={actionType === 'remove' ? 'destructive' : 'default'}
                 onClick={handleReportAction}
                 disabled={processingReportId === selectedReport?.id}
               >
-                {processingReportId === selectedReport?.id ? 'Processing...' : (actionType === 'dismiss' ? 'Dismiss' : actionType === 'resolve' ? 'Resolve' : 'Remove Posting')}
+                {processingReportId === selectedReport?.id ? 'Processing...' : (actionType === 'resolve' ? 'Resolve' : 'Remove Posting')}
               </Button>
             </div>
           </div>
