@@ -1,8 +1,78 @@
-[![Review Assignment Due Date](https://classroom.github.com/assets/deadline-readme-button-22041afd0340ce965d47ae6ef1cefeee28c7c493a6346c4f15d667ab976d596c.svg)](https://classroom.github.com/a/kvgvOCnV)
 
 # Campus Marketplace
 
 A modern, responsive campus marketplace application built for SJSU students to buy and sell items safely within the university community.
+
+---
+
+## 📋 Project Submission Information
+
+### Team Name
+**ByteBusters**
+
+### Team Members
+- **Ekant**
+- **Bharath**
+- **Renuka**
+- **Venkata Sai**
+
+### Areas of Contribution
+
+#### Ekant
+- **Primary Focus:** Backend development, messaging system, infrastructure
+- **Key Contributions:**
+  - Backend authentication and user management (US-001)
+  - Listing creation and management backend (US-002)
+  - Marketplace browsing and search backend (US-003)
+  - AI Chatbot backend logic and query extraction (US-004)
+  - Complete messaging system with REST API and WebSocket (US-005)
+  - AWS infrastructure setup and deployment
+  - Application Load Balancer (ALB) configuration
+  - Database migrations and schema design
+- **Total Story Points:** ~60 points
+
+#### Bharath
+- **Primary Focus:** Frontend development, admin UI, marketplace features
+- **Key Contributions:**
+  - Frontend authentication and login UI (US-001)
+  - Listing creation form and UI (US-002)
+  - Marketplace browsing interface with filters (US-003)
+  - Messaging system frontend UI (US-005)
+  - Admin dashboard frontend components (US-006)
+  - Listing detail page with view tracking (US-010)
+  - View tracking and share functionality (US-003)
+- **Total Story Points:** ~55 points
+
+#### Renuka
+- **Primary Focus:** Frontend development, chatbot, authentication, user features
+- **Key Contributions:**
+  - Frontend authentication and protected routes (US-001)
+  - Complete AI Chatbot UI with 8-state conversation flow (US-004)
+  - Report form and reporting system frontend (US-007)
+  - User Profile page (US-008)
+  - Docker and docker-compose setup
+  - Chatbot UI enhancements and state management
+- **Total Story Points:** ~50 points
+
+#### Venkata Sai
+- **Primary Focus:** Backend development, admin features, moderation, CI/CD
+- **Key Contributions:**
+  - Admin dashboard backend endpoints (US-006)
+  - Reporting and moderation system backend (US-007)
+  - Content moderation actions and audit trails
+  - CI/CD workflows setup
+  - Admin user management features
+- **Total Story Points:** ~40 points
+
+### Project Journal
+**Link to Project Journal (GitHub):** [Add your GitHub Project Journal link here]
+
+### Product Backlog and Sprint Backlogs
+**Link to Google Sheet or Project Board:** [Add your Google Sheet or Project Board link here]
+
+*Note: The Project Board and Sprint Backlogs for all 6 sprints can be found in the [Task Board](docs/TASK_BOARD.md) and [Scrum Backlog](docs/SCRUM_BACKLOG.md) documentation files in the `docs/` directory.*
+
+---
 
 ## 🚀 Features
 
