@@ -88,35 +88,59 @@ For detailed chatbot documentation, see [Chatbot README](backend-java/src/main/j
 ## 📦 Installation & Setup
 
 ### Prerequisites
-- Node.js 18+ and npm
-- Java 17+
-- PostgreSQL 15+
+- AWS Account with appropriate permissions
+- AWS CLI installed and configured
+- Terraform (>= 1.0)
+- Docker installed and running
 - Git
 
-### 1. Clone the Repository
+### AWS Deployment (Recommended)
+
+For production deployment on AWS with load balancer and auto-scaling, follow the comprehensive guide:
+
+**[📘 AWS Deployment Guide](aws/README.md)**
+
+This includes:
+- **RDS PostgreSQL** (Free Tier: db.t3.micro)
+- **Application Load Balancer (ALB)**
+- **Auto Scaling Group** with EC2 instances
+- **ECR** for Docker image storage
+- **Terraform** infrastructure as code
+
+#### Quick Start AWS Deployment
+
 ```bash
+# 1. Clone the repository
 git clone <repository-url>
 cd <project-folder>
+
+# 2. Build and push Docker images to ECR
+chmod +x aws/deploy-images.sh
+./aws/deploy-images.sh
+
+# 3. Configure Terraform variables
+cd aws
+cp terraform.tfvars.example terraform.tfvars
+# Edit terraform.tfvars with your values:
+# - db_password
+# - ecr_repository_backend (from step 2 output)
+# - ecr_repository_frontend (from step 2 output)
+# - gemini_api_key
+
+# 4. Initialize and deploy
+terraform init
+terraform plan
+terraform apply
+
+# 5. Get your application URL
+terraform output alb_dns_name
 ```
 
-### 2. Docker
-```bash
-# First time (or after changing Dockerfiles/compose):
-docker compose up -d --build
+**Note**: Save the ECR repository URLs from step 2 - you'll need them for step 3.
 
-# Later runs (no image/compose changes):
-docker compose up -d
+**Estimated Monthly Cost**: ~$16-25/month (with 1 EC2 instance, includes ALB)
 
-# Open the app:
-open http://localhost:3000
-
-# The application will automatically create tables and insert sample data
-```
-
-The backend will start on `http://localhost:8080`
-The frontend will start on `http://localhost:3000`
-
-**Note**: To enable AI chatbot features, set the `GEMINI_API_KEY` environment variable before running docker-compose.
+For detailed deployment instructions, troubleshooting, and infrastructure overview, see [AWS Deployment Guide](aws/README.md).
 
 ## 🔧 Configuration
 
@@ -219,36 +243,13 @@ curl "http://localhost:8080/api/admin/moderation/reports"
 
 ## 🚀 Deployment
 
-### AWS Deployment (Recommended)
+### AWS Deployment
 
-For production deployment on AWS with load balancer and auto-scaling, see the comprehensive guide:
-
-**[📘 AWS Deployment Guide](aws/README.md)**
-
-This includes:
-- **RDS PostgreSQL** (Free Tier: db.t3.micro)
-- **Application Load Balancer (ALB)**
-- **Auto Scaling Group** with EC2 instances
-- **ECR** for Docker image storage
-- **Terraform** infrastructure as code
-
-Quick start:
-```bash
-# 1. Build and push Docker images
-./aws/deploy-images.sh
-
-# 2. Configure Terraform
-cd aws
-cp terraform.tfvars.example terraform.tfvars
-# Edit terraform.tfvars with your values
-
-# 3. Deploy
-terraform init
-terraform plan
-terraform apply
-```
+AWS deployment is the recommended approach for production. See the [Installation & Setup](#-installation--setup) section above for quick start instructions, or refer to the detailed [AWS Deployment Guide](aws/README.md) for comprehensive deployment instructions, infrastructure overview, monitoring, and troubleshooting.
 
 ### Production Environment (Manual)
+
+For manual deployment without AWS:
 1. **Database**: Configure PostgreSQL with proper indexing
 2. **Backend**: Set up Spring Boot with production configuration
 3. **Frontend**: Build and serve with a web server
@@ -330,6 +331,64 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 │   └── package.json      # npm dependencies
 ├── db/                   # Database initialization scripts
 └── docker-compose.yml    # Docker orchestration
+```
+
+## 💻 Local Development
+
+For local development and testing, you can run the application using Docker Compose.
+
+### Prerequisites for Local Development
+- Node.js 18+ and npm
+- Java 17+
+- PostgreSQL 15+ (or use Docker)
+- Docker and Docker Compose
+- Git
+
+### Local Setup with Docker
+
+```bash
+# 1. Clone the repository
+git clone <repository-url>
+cd <project-folder>
+
+# 2. First time (or after changing Dockerfiles/compose):
+docker compose up -d --build
+
+# 3. Later runs (no image/compose changes):
+docker compose up -d
+
+# 4. Open the app:
+open http://localhost:3000
+```
+
+The backend will start on `http://localhost:8080`  
+The frontend will start on `http://localhost:3000`
+
+**Note**: To enable AI chatbot features, set the `GEMINI_API_KEY` environment variable before running docker-compose:
+```bash
+export GEMINI_API_KEY=your-api-key-here
+docker compose up -d
+```
+
+The application will automatically create tables and insert sample data on first run.
+
+### Local Development Without Docker
+
+If you prefer to run services locally without Docker:
+
+#### Backend Setup
+```bash
+cd backend-java
+# Ensure PostgreSQL is running locally
+# Update application.yml with your database credentials
+mvn spring-boot:run
+```
+
+#### Frontend Setup
+```bash
+cd client
+npm install
+npm run dev
 ```
 
 ## 🆘 Troubleshooting
