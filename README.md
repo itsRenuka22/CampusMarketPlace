@@ -65,7 +65,7 @@ A modern, responsive campus marketplace application built for SJSU students to b
 - **Total Story Points:** ~40 points
 
 ### Project Journal
-**Link to Project Journal (GitHub):** [Project Journal Link](https://docs.google.com/document/d/1DajKzlYyIdCJCg-BXJI3I8ACsvOOLgp13rJmu4FYe_Q/edit?usp=sharing)
+**Link to Project Journal (GitHub):** [Project Journal Link](docs/ProjectJournal)
 
 ### Product Backlog and Sprint Backlogs
 **Link to Google Sheet or Project Board:** [Sprint Backlog](https://docs.google.com/spreadsheets/d/11ptnGl1SLk_An_s2S_p5Y8G-ibvozkduha2FtUxhnSk/edit?usp=sharing)
