@@ -1,0 +1,129 @@
+@startuml UML Component Diagram - Campus Marketplace
+
+skinparam componentStyle rectangle
+skinparam linetype ortho
+
+package "Client (React Frontend)" {
+    component "React Application" as ReactApp
+    
+    package "Pages" {
+        component "Pages\n(Home, Marketplace,\nListing, Dashboard,\nMessages, Profile,\nAdmin, Auth)" as PagesComponent
+    }
+    
+    package "Components" {
+        component "UI Components\n(Listing, Admin,\nChatbot, Navigation)" as ComponentsGroup
+    }
+    
+    package "Contexts & Hooks" {
+        component "Auth Context" as AuthContext
+        component "Chatbot Hook" as ChatbotHook
+        component "Moderation Hook" as ModerationHook
+    }
+    
+    package "Services" {
+        component "API Service" as APIService
+        component "WebSocket Service" as WebSocketService
+        component "Chatbot API" as ChatbotAPI
+        component "Moderation API" as ModerationAPI
+    }
+    
+    ReactApp --> PagesComponent
+    ReactApp --> ComponentsGroup
+    ReactApp --> AuthContext
+    PagesComponent --> APIService
+    ComponentsGroup --> APIService
+    ComponentsGroup --> ChatbotAPI
+    ComponentsGroup --> ModerationAPI
+    PagesComponent --> WebSocketService
+}
+
+package "Server (Spring Boot Backend)" {
+    component "Spring Boot Application" as SpringApp
+    
+    package "API Layer" {
+        component "Controllers\n(User, Listing, Message,\nReport, Chatbot, Admin,\nWebSocket, Stats, Settings)" as Controllers
+    }
+    
+    package "Service Layer" {
+        component "Business Services\n(User, Listing, Message,\nReport, Moderation,\nChatbot, Stats, Settings)" as BusinessServices
+        
+        component "Chatbot Services\n(ChatbotServiceAI,\nGeminiService,\nListingSearchService,\nChatbotContextService)" as ChatbotServices
+        
+        component "File Storage Service" as FileStorageService
+    }
+    
+    package "Data Access Layer" {
+        component "JPA Repositories\n(User, Listing, Message,\nReport, Moderation,\nChatbot, Setting)" as Repositories
+    }
+    
+    package "Domain Models" {
+        component "JPA Entities\n(User, Listing, Message,\nReport, ModerationAction,\nChatbotConversation,\nChatbotMessage, Setting)" as Entities
+    }
+    
+    package "DTOs" {
+        component "Data Transfer Objects" as DTOsComponent
+    }
+    
+    package "Configuration" {
+        component "Security Config" as SecurityConfig
+        component "WebSocket Config" as WebSocketConfig
+    }
+    
+    SpringApp --> Controllers
+    Controllers --> BusinessServices
+    Controllers --> ChatbotServices
+    Controllers --> FileStorageService
+    Controllers --> DTOsComponent
+    BusinessServices --> Repositories
+    BusinessServices --> DTOsComponent
+    ChatbotServices --> Repositories
+    Repositories --> Entities
+    SpringApp --> SecurityConfig
+    SpringApp --> WebSocketConfig
+}
+
+package "External Services" {
+    database "PostgreSQL Database" as PostgreSQL
+    cloud "Google Gemini AI" as GeminiAI
+    storage "File Storage\n(EFS/S3)" as FileStorage
+}
+
+' Client-Server connections
+APIService --> Controllers : HTTP/REST API
+ChatbotAPI --> Controllers : HTTP/REST API
+ModerationAPI --> Controllers : HTTP/REST API
+WebSocketService --> Controllers : WebSocket
+
+' Database connections
+Repositories --> PostgreSQL : JDBC
+
+' External service connections
+ChatbotServices --> GeminiAI : HTTPS API
+FileStorageService --> FileStorage : File I/O
+
+note right of ReactApp
+  **Technologies:**
+  - React Router
+  - Context API (Auth)
+  - React Hooks
+  - TypeScript
+end note
+
+note right of SpringApp
+  **Technologies:**
+  - Spring Boot Framework
+  - Spring Security
+  - Spring WebSocket
+  - Spring Data JPA
+  - Flyway Migrations
+end note
+
+note right of ChatbotServices
+  **Features:**
+  - State Machine Pattern
+  - 8 Conversation States
+  - Context Management
+  - Query Analytics
+end note
+
+@enduml

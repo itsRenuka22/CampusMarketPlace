@@ -1,0 +1,45 @@
+@startuml UML Deployment Diagram - Campus Marketplace
+
+skinparam componentStyle rectangle
+
+' Client
+node "Client Browser" {
+    component "React Application\n(React + TypeScript)" as ReactApp
+}
+
+' AWS Infrastructure
+cloud "AWS Cloud" {
+    
+    node "Application Load Balancer" as ALB
+    
+    node "EC2 Instance\n(Auto Scaling Group)" {
+        component "Frontend Container\n(Nginx + React)" as Frontend
+        component "Backend API Server\n(Spring Boot)" as Backend
+    }
+    
+    database "RDS PostgreSQL\n(db.t3.micro)" as RDS
+    
+    database "EFS\n(Elastic File System)\nImage Storage" as EFS
+    
+    component "CloudWatch\nMonitoring & Alarms" as CloudWatch
+}
+
+' External Services
+cloud "External Services" {
+    component "Google Gemini AI\n(Chatbot Service)" as GeminiAI
+}
+
+' Connections
+ReactApp --> ALB : HTTPS\n(REST API + WebSocket)
+ALB --> Frontend : HTTP (Port 80)
+ALB --> Backend : HTTP (Port 8080)\n/api/* routes
+
+Backend --> RDS : JDBC\n(PostgreSQL)
+Backend --> EFS : NFS\n(Image Uploads)
+Backend --> GeminiAI : HTTPS\n(API Calls)
+
+' Auto Scaling
+CloudWatch --> Backend : CPU Metrics\n(Scale Up/Down)
+
+@enduml
+
