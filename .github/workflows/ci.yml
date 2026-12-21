@@ -75,4 +75,4 @@ jobs:
         run: ls -la ./client || true
 
       - name: Build client Docker image (explicit Dockerfile)
-        run: docker build -f client/Dockerfile -t campus-marketplace-client:latest client
+        run: docker build -f Dockerfile.frontend -t campus-marketplace-client:latest .
