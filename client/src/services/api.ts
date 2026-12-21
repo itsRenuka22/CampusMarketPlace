@@ -88,13 +88,15 @@ class ApiService {
     const url = `${this.baseUrl}${endpoint}`;
     const token = localStorage.getItem('authToken');
 
+    // Spread options first so a caller-supplied `headers` is merged with, not
+    // replacing, the default headers (otherwise the Authorization token is lost).
     const config: RequestInit = {
+      ...options,
       headers: {
         'Content-Type': 'application/json',
         ...(token && { Authorization: `Bearer ${token}` }),
-        ...options.headers,
+        ...(options.headers as Record<string, string> | undefined),
       },
-      ...options,
     };
 
     try {
