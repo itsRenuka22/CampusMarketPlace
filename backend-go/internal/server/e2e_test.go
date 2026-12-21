@@ -440,8 +440,11 @@ func TestListingsLifecycle(t *testing.T) {
 	if e.do("GET", "/api/listings/seller/"+sellerID, "", nil).json()["totalElements"] != float64(0) {
 		t.Error("deleted listings are hidden from the seller list")
 	}
-	if e.do("GET", "/api/listings/"+id, "", nil).json()["status"] != "DELETED" {
-		t.Error("deleted listing is still fetchable by id (as before)")
+	e.want(e.do("GET", "/api/listings/"+id, "", nil), 404, "removed listing is hidden from the public")
+	e.want(e.do("GET", "/api/listings/"+id, buyer, nil), 404, "removed listing is hidden from other users")
+	e.want(e.do("POST", "/api/listings/"+id+"/view", "", nil), 404, "no views on a removed listing")
+	if e.do("GET", "/api/listings/"+id, seller, nil).json()["status"] != "DELETED" {
+		t.Error("the owner can still see their removed listing")
 	}
 
 	// hidden once the seller is suspended
@@ -451,6 +454,14 @@ func TestListingsLifecycle(t *testing.T) {
 	if e.do("GET", "/api/listings", "", nil).json()["totalElements"] != float64(0) {
 		t.Error("suspended seller's listings must be hidden")
 	}
+	e.want(e.do("GET", "/api/listings/"+l2["id"].(string), "", nil), 404, "suspended seller's listing by id")
+	if e.do("GET", "/api/listings/seller/"+sellerID, "", nil).json()["totalElements"] != float64(0) {
+		t.Error("suspended seller's items must be hidden from the public seller list")
+	}
+	if e.do("GET", "/api/listings/seller/"+sellerID, seller, nil).json()["totalElements"] != float64(1) {
+		t.Error("the owner still sees their own items")
+	}
+	e.want(e.do("GET", "/api/listings/"+l2["id"].(string), admin, nil), 200, "admin sees it")
 	r = e.do("POST", "/api/listings", seller, map[string]any{"title": "t", "price": 1, "category": "c", "condition": "GOOD", "location": "l"})
 	e.want(r, 400, "suspended create")
 	if !strings.Contains(r.text(), "suspended") {
@@ -717,6 +728,9 @@ func TestReportsAndModeration(t *testing.T) {
 	e.want(r, 400, "bad reason")
 	e.want(e.do("POST", "/api/reports/missing", reporter, body), 400, "missing listing")
 	e.want(e.do("POST", "/api/reports/"+lid, reporter, map[string]any{"reason": "FRAUD", "userId": sellerID}), 403, "report as someone else")
+	for _, bad := range []string{"javascript:alert(1)", "data:text/html,x", "ftp://x.example/a", "not a url", "//evil.example"} {
+		e.want(e.do("POST", "/api/reports/"+lid, reporter, map[string]any{"reason": "FRAUD", "evidenceUrl": bad}), 400, "evidence "+bad)
+	}
 	r = e.do("POST", "/api/reports/"+lid, reporter, body)
 	e.want(r, 200, "report")
 	if r.text() != "Report submitted successfully." {
@@ -780,13 +794,14 @@ func TestReportsAndModeration(t *testing.T) {
 	if m := r.json(); m["action"] != "REMOVE_POSTING" || m["listingId"] != lid || m["notes"] != "removed" {
 		t.Errorf("action: %s", r.body)
 	}
-	if e.do("GET", "/api/listings/"+lid, "", nil).json()["status"] != "DELETED" {
-		t.Error("listing should be deleted")
+	e.want(e.do("GET", "/api/listings/"+lid, "", nil), 404, "removed listing is not public")
+	if e.do("GET", "/api/listings/"+lid, admin, nil).json()["status"] != "DELETED" {
+		t.Error("listing should be deleted (admins can still see it)")
 	}
 	// a seller cannot undo a moderator's removal
 	e.want(e.do("PUT", "/api/listings/"+lid+"/active", seller, nil), 400, "re-activate removed listing")
 	e.want(e.do("PUT", "/api/listings/"+lid+"/sold", seller, nil), 400, "mark removed listing sold")
-	if e.do("GET", "/api/listings/"+lid, "", nil).json()["status"] != "DELETED" {
+	if e.do("GET", "/api/listings/"+lid, admin, nil).json()["status"] != "DELETED" {
 		t.Error("removed listing must stay removed")
 	}
 	rep2 := e.do("GET", "/api/admin/reports?status=resolved", admin, nil).list()
@@ -817,6 +832,21 @@ func TestReportsAndModeration(t *testing.T) {
 	e.want(e.do("POST", "/api/admin/moderation/action", admin, map[string]any{"reportId": rid2, "action": "SUSPEND"}), 200, "SUSPEND")
 	if e.do("GET", "/api/users/"+sellerID, admin, nil).json()["suspended"] != true {
 		t.Error("SUSPEND should suspend the seller")
+	}
+	// the audit entry names the listing that was really acted on, even when the
+	// request overrides the report's own listing
+	_, auditSeller := e.signup("audi")
+	lidA := e.newListing(auditSeller, "Audit A", 5)["id"].(string)
+	lidB := e.newListing(auditSeller, "Audit B", 5)["id"].(string)
+	e.want(e.do("POST", "/api/reports/"+lidA, reporter, map[string]any{"reason": "OTHER"}), 200, "report A")
+	var ridA int
+	for _, x := range e.do("GET", "/api/admin/reports?listingId="+lidA, admin, nil).list() {
+		ridA = int(x.(map[string]any)["id"].(float64))
+	}
+	r = e.do("POST", "/api/admin/moderation/action", admin, map[string]any{"reportId": ridA, "action": "REMOVE_POSTING", "listingId": lidB})
+	e.want(r, 200, "override listing")
+	if r.json()["listingId"] != lidB {
+		t.Errorf("audit must record the listing actually removed: %s", r.body)
 	}
 	// the admin-delete aliases
 	lid3 := e.newListing(reporter, "Third", 5)["id"].(string)
@@ -935,6 +965,11 @@ func TestStats(t *testing.T) {
 func TestChatbot(t *testing.T) {
 	e := setup(t)
 	uid, tok := e.signup("chad")
+	const (
+		sid1 = "11111111-1111-4111-8111-111111111111"
+		sid2 = "22222222-2222-4222-8222-222222222222"
+		sid3 = "33333333-3333-4333-8333-333333333333"
+	)
 	e.newListing(tok, "MacBook Pro Laptop", 800)
 	r := e.do("POST", "/api/listings", tok, map[string]any{"title": "CMPE 202 Textbook", "description": "Software systems engineering", "price": 30, "category": "textbooks", "condition": "NEW", "location": "x"})
 	e.want(r, 200, "create textbook")
@@ -944,14 +979,14 @@ func TestChatbot(t *testing.T) {
 		e.want(r, 200, "query")
 		return r.json()
 	}
-	m := q(map[string]any{"message": "hello", "sessionId": "s1", "userId": uid})
-	if !strings.HasPrefix(m["message"].(string), "Hello!") || m["conversationState"] != "GREETING" || m["sessionId"] != "s1" {
+	m := q(map[string]any{"message": "hello", "sessionId": sid1, "userId": uid})
+	if !strings.HasPrefix(m["message"].(string), "Hello!") || m["conversationState"] != "GREETING" || m["sessionId"] != sid1 {
 		t.Errorf("greeting: %v", m)
 	}
 	if m["results"] != nil {
 		t.Error("results must be null for non-search")
 	}
-	m = q(map[string]any{"message": "laptop under $1000", "sessionId": "s1", "userId": uid})
+	m = q(map[string]any{"message": "laptop under $1000", "sessionId": sid1, "userId": uid})
 	res := m["results"].([]any)
 	if len(res) != 1 || res[0].(map[string]any)["title"] != "MacBook Pro Laptop" || m["conversationState"] != "PRESENTING_RESULTS" {
 		t.Fatalf("search: %v", m)
@@ -965,21 +1000,21 @@ func TestChatbot(t *testing.T) {
 		t.Errorf("metadata: %v", md)
 	}
 	// anonymous searches are asked to log in
-	m = q(map[string]any{"message": "laptop", "sessionId": "s2"})
+	m = q(map[string]any{"message": "laptop", "sessionId": sid2})
 	if !strings.Contains(m["message"].(string), "please log in") || m["results"] != nil {
 		t.Errorf("anon search: %v", m)
 	}
 	// price filter that excludes everything falls back to a broader search
-	m = q(map[string]any{"message": "laptop under $10", "sessionId": "s3", "userId": uid})
+	m = q(map[string]any{"message": "laptop under $10", "sessionId": sid3, "userId": uid})
 	if len(m["results"].([]any)) != 1 {
 		t.Errorf("broadened search: %v", m)
 	}
-	m = q(map[string]any{"message": "c++ (", "sessionId": "s3", "userId": uid}) // regex metacharacters must not blow up
+	m = q(map[string]any{"message": "c++ (", "sessionId": sid3, "userId": uid}) // regex metacharacters must not blow up
 	if m["message"] == nil {
 		t.Errorf("metachar query: %v", m)
 	}
 	// chatbot messages are stored with uppercase roles; history API shows lowercase
-	h := e.do("GET", "/api/chatbot/conversations/s1", "", nil).json()
+	h := e.do("GET", "/api/chatbot/conversations/"+sid1+"", "", nil).json()
 	if h["messageCount"] != float64(4) {
 		t.Fatalf("history: %v", h)
 	}
@@ -987,6 +1022,20 @@ func TestChatbot(t *testing.T) {
 	if msgs[0].(map[string]any)["role"] != "user" || msgs[1].(map[string]any)["role"] != "assistant" {
 		t.Errorf("roles: %v", msgs[:2])
 	}
+	// conversations started by a signed-in user belong to that user
+	_, other := e.signup("mallory")
+	const ownSid = "44444444-4444-4444-8444-444444444444"
+	r = e.do("POST", "/api/chatbot/query", tok, map[string]any{"message": "hello", "sessionId": ownSid})
+	e.want(r, 200, "owner query")
+	e.want(e.do("GET", "/api/chatbot/conversations/"+ownSid, tok, nil), 200, "owner reads own history")
+	e.want(e.do("GET", "/api/chatbot/conversations/"+ownSid, "", nil), 403, "anonymous cannot read it")
+	e.want(e.do("GET", "/api/chatbot/conversations/"+ownSid, other, nil), 403, "other user cannot read it")
+	e.want(e.do("DELETE", "/api/chatbot/conversations/"+ownSid, other, nil), 403, "other user cannot delete it")
+	e.want(e.do("POST", "/api/chatbot/query", other, map[string]any{"message": "hi", "sessionId": ownSid}), 403, "other user cannot write into it")
+	e.want(e.do("DELETE", "/api/chatbot/conversations/"+ownSid, tok, nil), 204, "owner deletes it")
+	// guessable session ids are refused
+	r = e.do("POST", "/api/chatbot/query", "", map[string]any{"message": "hi", "sessionId": "s1"})
+	e.want(r, 400, "non-UUID session id")
 	// validation is a 400 now (was a 500)
 	r = e.do("POST", "/api/chatbot/query", "", map[string]any{"message": "   "})
 	e.want(r, 400, "blank message")
@@ -1005,13 +1054,13 @@ func TestChatbot(t *testing.T) {
 	if len(sid) != 36 {
 		t.Errorf("sid %q", sid)
 	}
-	e.want(e.do("DELETE", "/api/chatbot/conversations/s1", "", nil), 204, "delete")
-	if e.do("GET", "/api/chatbot/conversations/s1", "", nil).json()["messageCount"] != float64(0) {
+	e.want(e.do("DELETE", "/api/chatbot/conversations/"+sid1+"", "", nil), 204, "delete")
+	if e.do("GET", "/api/chatbot/conversations/"+sid1+"", "", nil).json()["messageCount"] != float64(0) {
 		t.Error("deleted history")
 	}
 	// click analytics, with a real and a fake listing id
 	lid := res[0].(map[string]any)["id"].(string)
-	r = e.do("POST", "/api/chatbot/analytics/click", "", map[string]any{"listingId": lid, "sessionId": "s1"})
+	r = e.do("POST", "/api/chatbot/analytics/click", "", map[string]any{"listingId": lid, "sessionId": sid1})
 	e.want(r, 200, "click")
 	if r.json()["message"] != "Click tracked successfully" {
 		t.Errorf("click: %s", r.body)
@@ -1058,5 +1107,40 @@ func TestRateLimitOnLogin(t *testing.T) {
 	}
 	if last != 429 {
 		t.Errorf("expected 429 after many attempts, got %d", last)
+	}
+}
+
+func TestMigrationNamesCaseInsensitiveDuplicates(t *testing.T) {
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	admin, err := pgx.Connect(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close(ctx)
+	name := fmt.Sprintf("cm_test_%d", time.Now().UnixNano())
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Exec(ctx, "DROP DATABASE "+name+" WITH (FORCE)") //nolint:errcheck
+	u, _ := url.Parse(base)
+	u.Path = "/" + name
+	pool, err := db.Connect(ctx, u.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	// what the old Java app could have written: names that differ only by case
+	if _, err := pool.Exec(ctx, `CREATE TABLE users (id varchar(36) PRIMARY KEY, username varchar(50), email varchar(100),
+		password varchar(255), full_name varchar(100));
+		INSERT INTO users VALUES ('1','Sam','a@x.edu','p','S'),('2','sam','b@x.edu','p','S')`); err != nil {
+		t.Fatal(err)
+	}
+	err = db.Migrate(ctx, pool)
+	if err == nil || !strings.Contains(err.Error(), "differ only by letter case") || !strings.Contains(err.Error(), "sam") {
+		t.Fatalf("want a clear duplicate-name error, got %v", err)
 	}
 }

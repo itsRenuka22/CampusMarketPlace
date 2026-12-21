@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -109,6 +110,12 @@ func (a *App) submitReport(w http.ResponseWriter, r *http.Request) {
 	}{{in.Notes, "notes", 500}, {in.Description, "description", 500}, {in.EvidenceURL, "evidenceUrl", 255}, {in.ReporterEmail, "reporterEmail", 255}} {
 		if f.v != nil && utf8.RuneCountInString(*f.v) > f.max {
 			httpx.Text(w, http.StatusBadRequest, fmt.Sprintf("%s must be at most %d characters", f.name, f.max))
+			return
+		}
+	}
+	if in.EvidenceURL != nil && *in.EvidenceURL != "" {
+		if u, err := url.Parse(*in.EvidenceURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			httpx.Text(w, http.StatusBadRequest, "evidenceUrl must be a valid http or https URL")
 			return
 		}
 	}
@@ -338,6 +345,7 @@ func (a *App) applyModeration(r *http.Request, adminID string, reportID int64, a
 	}
 
 	status := ""
+	auditListing := reportListing // the listing the action really touched (set below when overridden)
 	switch action {
 	case "DISMISS":
 		status = "DISMISSED"
@@ -350,6 +358,7 @@ func (a *App) applyModeration(r *http.Request, adminID string, reportID int64, a
 		if listingOverride != nil && *listingOverride != "" {
 			listingID = *listingOverride
 		}
+		auditListing = listingID
 		var title, ownerID string
 		err = tx.QueryRow(ctx, `SELECT title, seller_id FROM listings WHERE id=$1 FOR UPDATE`, listingID).Scan(&title, &ownerID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -402,7 +411,7 @@ func (a *App) applyModeration(r *http.Request, adminID string, reportID int64, a
 	var created *time.Time
 	if err := tx.QueryRow(ctx, `INSERT INTO moderation_actions (report_id, admin_id, action, notes, listing_id, created_at)
 		VALUES ($1,$2,$3,$4,$5,(now() at time zone 'utc')) RETURNING id, report_id, admin_id, action, notes, listing_id, created_at`,
-		reportID, adminID, action, notes, reportListing).Scan(&out.ID, &out.ReportID, &out.AdminID, &out.Action, &out.Notes, &out.ListingID, &created); err != nil {
+		reportID, adminID, action, notes, auditListing).Scan(&out.ID, &out.ReportID, &out.AdminID, &out.Action, &out.Notes, &out.ListingID, &created); err != nil {
 		return nil, err
 	}
 	out.CreatedAt = httpx.TimePtr(created)
