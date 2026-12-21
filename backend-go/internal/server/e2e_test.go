@@ -750,6 +750,9 @@ func TestReportsAndModeration(t *testing.T) {
 	if r.text() != "Report dismissed successfully." {
 		t.Errorf("body %q", r.text())
 	}
+	if acts := e.do("GET", "/api/admin/moderation/actions", admin, nil).list(); len(acts) != 1 || acts[0].(map[string]any)["action"] != "DISMISS" {
+		t.Errorf("dismiss must be written to the audit log: %v", acts)
+	}
 	e.want(e.do("POST", "/api/admin/reports/9999/resolve", admin, nil), 400, "unknown report")
 	e.want(e.do("POST", fmt.Sprintf("/api/admin/reports/%d/resolve", repID), reporter, nil), 403, "non-admin resolve")
 
@@ -782,7 +785,7 @@ func TestReportsAndModeration(t *testing.T) {
 			t.Errorf("notification missing: %v", ms)
 		}
 	}
-	if n := len(e.do("GET", "/api/admin/moderation/actions", admin, nil).list()); n != 1 {
+	if n := len(e.do("GET", "/api/admin/moderation/actions", admin, nil).list()); n != 2 { // the dismiss and the removal
 		t.Errorf("actions logged: %d", n)
 	}
 

@@ -199,14 +199,30 @@ func (a *App) adminSetReportStatus(status, verb string) http.HandlerFunc {
 			httpx.SpringError(w, r, http.StatusBadRequest, "Invalid report id")
 			return
 		}
-		tag, err := a.pool.Exec(r.Context(), `UPDATE reports SET status=$2, resolved_by=$3, resolved_at=(now() at time zone 'utc'),
-			updated_at=(now() at time zone 'utc') WHERE id=$1`, id, status, admin.ID)
+		tx, err := a.pool.Begin(r.Context())
 		if err != nil {
 			httpx.Text(w, http.StatusInternalServerError, "Failed to update report. Please try again.")
 			return
 		}
-		if tag.RowsAffected() == 0 {
+		defer tx.Rollback(r.Context())
+		var listingID string
+		err = tx.QueryRow(r.Context(), `UPDATE reports SET status=$2, resolved_by=$3, resolved_at=(now() at time zone 'utc'),
+			updated_at=(now() at time zone 'utc') WHERE id=$1 RETURNING listing_id`, id, status, admin.ID).Scan(&listingID)
+		if errors.Is(err, pgx.ErrNoRows) {
 			httpx.Text(w, http.StatusBadRequest, fmt.Sprintf("Report not found with ID: %d", id))
+			return
+		}
+		if err == nil {
+			// Record the decision so it shows up in the admin audit log.
+			action := map[string]string{"RESOLVED": "RESOLVE", "DISMISSED": "DISMISS"}[status]
+			_, err = tx.Exec(r.Context(), `INSERT INTO moderation_actions (report_id, admin_id, action, listing_id)
+				VALUES ($1,$2,$3,$4)`, id, admin.ID, action, listingID)
+		}
+		if err == nil {
+			err = tx.Commit(r.Context())
+		}
+		if err != nil {
+			httpx.Text(w, http.StatusInternalServerError, "Failed to update report. Please try again.")
 			return
 		}
 		httpx.Text(w, http.StatusOK, "Report "+verb+" successfully.")

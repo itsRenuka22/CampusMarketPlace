@@ -839,12 +839,17 @@ export default function Dashboard() {
                               src={listing.image}
                               alt={listing.title}
                               className="w-full h-48 object-cover rounded-t-lg"
+                              onError={(e) => {
+                                // The file is missing (e.g. old data): show the placeholder instead of a broken icon
+                                const img = e.currentTarget;
+                                img.style.display = 'none';
+                                img.nextElementSibling?.classList.remove('hidden');
+                              }}
                             />
-                          ) : (
-                            <div className="w-full h-48 bg-muted flex items-center justify-center rounded-t-lg">
-                              <span className="text-muted-foreground">No Image</span>
-                            </div>
-                          )}
+                          ) : null}
+                          <div className={`w-full h-48 bg-muted flex items-center justify-center rounded-t-lg ${listing.image ? 'hidden' : ''}`}>
+                            <span className="text-muted-foreground">No Image</span>
+                          </div>
                           <div className="absolute top-2 right-2">
                             <Badge variant={listing.status === "active" ? "default" : "secondary"}>
                               {listing.status === "active" ? "Active" : "Sold"}
