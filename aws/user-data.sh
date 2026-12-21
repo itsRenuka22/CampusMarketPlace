@@ -110,6 +110,7 @@ services:
       DATABASE_USERNAME: ${db_username}
       DATABASE_PASSWORD: ${db_password}
       GEMINI_API_KEY: ${gemini_api_key}
+      AUTH_SECRET: ${auth_secret}
       FILE_UPLOAD_DIR: /data/uploads
     volumes:
       - $EFS_MOUNT_DIR/uploads:/data/uploads

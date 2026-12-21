@@ -14,6 +14,12 @@ variable "ecr_repository_frontend" {
   type        = string
 }
 
+variable "auth_secret" {
+  description = "Secret used to sign login tokens (at least 16 characters; e.g. `openssl rand -hex 32`). Must be the same on every backend instance."
+  type        = string
+  sensitive   = true
+}
+
 variable "gemini_api_key" {
   description = "Google Gemini API key"
   type        = string

@@ -615,6 +615,13 @@ func TestMessages(t *testing.T) {
 		t.Errorf("message: %s", r.body)
 	}
 	msgID := m["id"].(string)
+	// the other person's email address is not handed out through messages
+	if m["receiver"].(map[string]any)["email"] != nil {
+		t.Errorf("receiver email leaked to the sender: %s", r.body)
+	}
+	if m["sender"].(map[string]any)["email"] != "ben@sjsu.edu" {
+		t.Errorf("a user sees their own email: %s", r.body)
+	}
 	e.want(e.do("POST", "/api/messages", a, map[string]any{"receiverId": bID, "content": "Yes!"}), 200, "reply")
 
 	// conversations for ann: one entry, unread = 1
@@ -645,8 +652,10 @@ func TestMessages(t *testing.T) {
 	if l := r.list(); len(l) != 2 || l[0].(map[string]any)["content"] != "Is the bike available?" {
 		t.Errorf("thread order: %s", r.body)
 	}
-	if len(e.do("GET", "/api/messages/user/"+bID+"?currentUserId="+aID, a, nil).list()) != 2 {
+	if th := e.do("GET", "/api/messages/user/"+bID+"?currentUserId="+aID, a, nil).list(); len(th) != 2 {
 		t.Error("thread by user")
+	} else if th[0].(map[string]any)["sender"].(map[string]any)["email"] != nil {
+		t.Errorf("thread leaks the other user's email: %v", th[0])
 	}
 	// ben cannot mark ann's incoming message... he marks his own
 	e.do("PUT", "/api/messages/"+msgID+"/read", b, nil) // ben is the sender, not receiver: no effect
@@ -773,6 +782,12 @@ func TestReportsAndModeration(t *testing.T) {
 	}
 	if e.do("GET", "/api/listings/"+lid, "", nil).json()["status"] != "DELETED" {
 		t.Error("listing should be deleted")
+	}
+	// a seller cannot undo a moderator's removal
+	e.want(e.do("PUT", "/api/listings/"+lid+"/active", seller, nil), 400, "re-activate removed listing")
+	e.want(e.do("PUT", "/api/listings/"+lid+"/sold", seller, nil), 400, "mark removed listing sold")
+	if e.do("GET", "/api/listings/"+lid, "", nil).json()["status"] != "DELETED" {
+		t.Error("removed listing must stay removed")
 	}
 	rep2 := e.do("GET", "/api/admin/reports?status=resolved", admin, nil).list()
 	if len(rep2) != 1 || rep2[0].(map[string]any)["resolvedBy"] == nil {

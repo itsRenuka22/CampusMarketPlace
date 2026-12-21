@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
@@ -183,19 +185,26 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return true
 }
 
-// ClientIP returns the caller's address. Behind the load balancer the last
-// X-Forwarded-For entry is the one the balancer itself appended; earlier
-// entries are client-supplied and must not be trusted.
+// ClientIP returns the caller's address. X-Forwarded-For is only believed when
+// the request really came from a proxy on a private/loopback address (the load
+// balancer or the frontend container); then the last entry is the one that
+// proxy appended itself. A direct connection from the internet could put
+// anything in that header, so it is ignored there.
 func ClientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
-			return ip
+	peer := r.RemoteAddr
+	if h, _, err := net.SplitHostPort(peer); err == nil {
+		peer = h
+	}
+	if addr, err := netip.ParseAddr(strings.Trim(peer, "[]")); err == nil {
+		addr = addr.Unmap()
+		if addr.IsPrivate() || addr.IsLoopback() || addr.IsLinkLocalUnicast() {
+			if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+				parts := strings.Split(xff, ",")
+				if ip := strings.TrimSpace(parts[len(parts)-1]); ip != "" {
+					return ip
+				}
+			}
 		}
 	}
-	host := r.RemoteAddr
-	if i := strings.LastIndex(host, ":"); i > 0 {
-		host = host[:i]
-	}
-	return strings.Trim(host, "[]")
+	return strings.Trim(peer, "[]")
 }

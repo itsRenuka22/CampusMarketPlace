@@ -4,6 +4,7 @@
 db_password            = "your-secure-db-password-here"
 ecr_repository_backend = "408279620425.dkr.ecr.us-east-1.amazonaws.com/campus-marketplace-backend:latest"
 ecr_repository_frontend = "408279620425.dkr.ecr.us-east-1.amazonaws.com/campus-marketplace-frontend:latest"
+auth_secret            = "generate-with-openssl-rand-hex-32"
 gemini_api_key         = "AIzaSyD7A1WdG4-0zUMmv5z32xgTJ52A2LVpSPo"
 
 

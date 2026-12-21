@@ -15,7 +15,7 @@ import (
 type msgUser struct {
 	ID              string  `json:"id"`
 	Username        *string `json:"username"`
-	Email           string  `json:"email"`
+	Email           *string `json:"email"` // only the user themself (and admins) see an email address
 	FullName        string  `json:"fullName"`
 	ProfileImageURL *string `json:"profileImageUrl"`
 }
@@ -36,16 +36,26 @@ SELECT m.id, m.content, COALESCE(m.is_read,false), m.created_at, m.listing_id,
        r.id, r.email, r.full_name, r.profile_image_url
 FROM messages m JOIN users s ON s.id = m.sender_id JOIN users r ON r.id = m.receiver_id`
 
-func scanMessages(rows pgx.Rows) ([]MessageDTO, error) {
+// scanMessages reads message rows. Email addresses are only filled in for the
+// viewer's own account (and for every account when the viewer is an admin), so
+// messaging someone cannot be used to harvest their address.
+func scanMessages(rows pgx.Rows, viewer *auth.Principal) ([]MessageDTO, error) {
 	defer rows.Close()
 	out := []MessageDTO{}
 	for rows.Next() {
 		var m MessageDTO
 		var created *time.Time
+		var sEmail, rEmail string
 		if err := rows.Scan(&m.ID, &m.Content, &m.IsRead, &created, &m.ListingID,
-			&m.Sender.ID, &m.Sender.Email, &m.Sender.FullName, &m.Sender.ProfileImageURL,
-			&m.Receiver.ID, &m.Receiver.Email, &m.Receiver.FullName, &m.Receiver.ProfileImageURL); err != nil {
+			&m.Sender.ID, &sEmail, &m.Sender.FullName, &m.Sender.ProfileImageURL,
+			&m.Receiver.ID, &rEmail, &m.Receiver.FullName, &m.Receiver.ProfileImageURL); err != nil {
 			return nil, err
+		}
+		if viewer != nil && (viewer.IsAdmin() || viewer.ID == m.Sender.ID) {
+			m.Sender.Email = &sEmail
+		}
+		if viewer != nil && (viewer.IsAdmin() || viewer.ID == m.Receiver.ID) {
+			m.Receiver.Email = &rEmail
 		}
 		m.CreatedAt = httpx.TimePtr(created)
 		out = append(out, m)
@@ -112,7 +122,7 @@ func (a *App) sendMessage(w http.ResponseWriter, r *http.Request) {
 		dbError(w, r, err)
 		return
 	}
-	ms, err := scanMessages(rows)
+	ms, err := scanMessages(rows, p)
 	if err != nil || len(ms) == 0 {
 		dbError(w, r, err)
 		return
@@ -212,7 +222,7 @@ func otherFromConversationID(conv, me string) (string, bool) {
 	return "", false
 }
 
-func (a *App) between(w http.ResponseWriter, r *http.Request, me, other string) {
+func (a *App) between(w http.ResponseWriter, r *http.Request, viewer *auth.Principal, me, other string) {
 	rows, err := a.pool.Query(r.Context(), messageSelect+`
  WHERE (m.sender_id=$1 AND m.receiver_id=$2) OR (m.sender_id=$2 AND m.receiver_id=$1)
  ORDER BY m.created_at ASC, m.id`, me, other)
@@ -220,7 +230,7 @@ func (a *App) between(w http.ResponseWriter, r *http.Request, me, other string) 
 		dbError(w, r, err)
 		return
 	}
-	ms, err := scanMessages(rows)
+	ms, err := scanMessages(rows, viewer)
 	if err != nil {
 		dbError(w, r, err)
 		return
@@ -239,7 +249,7 @@ func (a *App) conversationMessages(w http.ResponseWriter, r *http.Request) {
 		httpx.Text(w, http.StatusBadRequest, "Invalid conversation id")
 		return
 	}
-	a.between(w, r, p.ID, other)
+	a.between(w, r, p, p.ID, other)
 }
 
 // GET /api/messages/user/{userId}?currentUserId=
@@ -248,7 +258,7 @@ func (a *App) messagesWithUser(w http.ResponseWriter, r *http.Request) {
 	if p == nil {
 		return
 	}
-	a.between(w, r, p.ID, r.PathValue("userId"))
+	a.between(w, r, p, p.ID, r.PathValue("userId"))
 }
 
 // PUT /api/messages/{messageId}/read - only the receiver can mark a message read.

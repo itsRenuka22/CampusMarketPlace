@@ -628,7 +628,7 @@ func (a *App) markListing(status string) http.HandlerFunc {
 		}
 		id := r.PathValue("id")
 		tag, err := a.pool.Exec(r.Context(), `UPDATE listings SET status=$3, updated_at=(now() at time zone 'utc')
-			WHERE id=$1 AND seller_id=$2`, id, p.ID, status)
+			WHERE id=$1 AND seller_id=$2 AND status <> 'DELETED'`, id, p.ID, status)
 		if err != nil {
 			dbError(w, r, err)
 			return
