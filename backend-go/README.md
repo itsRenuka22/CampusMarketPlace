@@ -56,5 +56,7 @@ Bug fixes
 - Mark-as-read only touches messages sent to you; conversation ids work for non-UUID user ids.
 - Deleting your account is a soft delete (no foreign-key error); view counts are atomic; no N+1 image queries.
 - Invalid page/size gives 400; size is capped at 100. Bad chatbot input gives 400 instead of 500.
+- Chatbot session ids must be UUIDs; a conversation can only be read, deleted or continued by the user who owns it, and `/query` is rate limited (60/min per client).
+- Removed listings, and listings of suspended or deleted sellers, return 404 except to the owner and admins.
 
 Not implemented: the WebSocket/STOMP endpoint (it never worked; messaging uses REST polling) and `/ai/search-suggestions` (stays 404).

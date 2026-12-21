@@ -2,7 +2,9 @@ package chatbot
 
 import (
 	"crypto/rand"
+	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -10,6 +12,30 @@ import (
 	"github.com/itsrenuka22/campusmarketplace/backend-go/internal/auth"
 	"github.com/itsrenuka22/campusmarketplace/backend-go/internal/httpx"
 )
+
+var sessionIDRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+// verifiedUser is the signed-in caller's id, or "" for anonymous callers.
+func verifiedUser(r *http.Request) string {
+	if p := auth.From(r.Context()); p != nil && !p.Deleted {
+		return p.ID
+	}
+	return ""
+}
+
+// authorized answers 403 and returns false when the conversation is someone else's.
+func (h *Handler) authorized(w http.ResponseWriter, r *http.Request, sessionID string) bool {
+	err := h.svc.Authorize(r.Context(), sessionID, verifiedUser(r))
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, ErrNotYourConversation):
+		errBody(w, http.StatusForbidden, "Forbidden", "This conversation belongs to another user.", nil)
+	default:
+		errBody(w, http.StatusInternalServerError, "Failed to check conversation", "I'm sorry, something went wrong.", nil)
+	}
+	return false
+}
 
 func randRead(b []byte) (int, error) { return rand.Read(b) }
 
@@ -19,7 +45,9 @@ type Handler struct{ svc *Service }
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 func (h *Handler) Register(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/chatbot/query", h.query)
+	// Each query can trigger a paid model call, so it is rate limited per client.
+	limiter := httpx.NewRateLimiter(60, time.Minute)
+	mux.HandleFunc("POST /api/chatbot/query", limiter.Wrap(h.query))
 	mux.HandleFunc("GET /api/chatbot/conversations/{sessionId}", h.history)
 	mux.HandleFunc("POST /api/chatbot/conversations/new", h.newConversation)
 	mux.HandleFunc("DELETE /api/chatbot/conversations/{sessionId}", h.deleteConversation)
@@ -59,19 +87,23 @@ func (h *Handler) query(w http.ResponseWriter, r *http.Request) {
 	if in.SessionID == "" {
 		in.SessionID = newUUID()
 	}
-	if utf8.RuneCountInString(in.SessionID) > 255 {
-		errBody(w, http.StatusBadRequest, "Validation failed", "sessionId is too long", nil)
+	// Session ids are issued by the server (random UUIDs), so one that is
+	// merely guessable cannot be used to reach someone else's conversation.
+	if !sessionIDRe.MatchString(in.SessionID) {
+		errBody(w, http.StatusBadRequest, "Validation failed", "sessionId must be a UUID (start a conversation to get one)", nil)
 		return
 	}
-	verified := ""
-	if p := auth.From(r.Context()); p != nil && !p.Deleted {
-		verified = p.ID
+	if !h.authorized(w, r, in.SessionID) {
+		return
 	}
-	httpx.JSON(w, http.StatusOK, h.svc.ProcessQuery(r.Context(), in.Message, in.SessionID, verified, in.UserID))
+	httpx.JSON(w, http.StatusOK, h.svc.ProcessQuery(r.Context(), in.Message, in.SessionID, verifiedUser(r), in.UserID))
 }
 
 func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
 	sid := r.PathValue("sessionId")
+	if !h.authorized(w, r, sid) {
+		return
+	}
 	msgs, err := h.svc.HistoryForSession(r.Context(), sid)
 	if err != nil {
 		errBody(w, http.StatusInternalServerError, "Failed to retrieve conversation history",
@@ -98,6 +130,9 @@ func (h *Handler) newConversation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) deleteConversation(w http.ResponseWriter, r *http.Request) {
+	if !h.authorized(w, r, r.PathValue("sessionId")) {
+		return
+	}
 	if err := h.svc.DeleteConversation(r.Context(), r.PathValue("sessionId")); err != nil {
 		errBody(w, http.StatusInternalServerError, "Failed to delete conversation",
 			"I'm sorry, I couldn't delete the conversation.", nil)

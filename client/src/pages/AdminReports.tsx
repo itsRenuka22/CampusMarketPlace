@@ -378,7 +378,7 @@ export default function AdminReports() {
                                 >
                                   View Evidence
                                 </button>
-                              ) : report.evidenceUrl ? (
+                              ) : report.evidenceUrl && /^https?:\/\//i.test(report.evidenceUrl) ? (
                                 <a
                                   href={report.evidenceUrl}
                                   target="_blank"

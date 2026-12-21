@@ -259,6 +259,27 @@ func (s *Service) history(ctx context.Context, convID string) ([]HistoryMsg, err
 	return out, rows.Err()
 }
 
+// ErrNotYourConversation is returned when a conversation belongs to another account.
+var ErrNotYourConversation = errors.New("conversation belongs to another user")
+
+// Authorize checks that the caller may use the conversation with this session
+// id. A conversation started by a signed-in user belongs to that user; one
+// started anonymously is reachable by whoever holds its (random) session id.
+func (s *Service) Authorize(ctx context.Context, sessionID, verifiedUser string) error {
+	var owner *string
+	err := s.pool.QueryRow(ctx, `SELECT user_id FROM chatbot_conversations WHERE session_id=$1`, sessionID).Scan(&owner)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if owner != nil && *owner != verifiedUser {
+		return ErrNotYourConversation
+	}
+	return nil
+}
+
 // History returns a stored conversation for the API.
 func (s *Service) HistoryForSession(ctx context.Context, sessionID string) ([]map[string]any, error) {
 	rows, err := s.pool.Query(ctx, `SELECT m.id::text, m.role, m.content, m.created_at, m.metadata

@@ -178,7 +178,34 @@ func (a *App) pagedListings(w http.ResponseWriter, r *http.Request, where string
 // reads
 // ---------------------------------------------------------------------------
 
+// visibleTo reports whether the caller may see this listing. Removed listings
+// and listings of suspended or deleted sellers are visible only to their owner
+// and to admins; for everyone else they look like they do not exist. Unknown
+// ids are reported as visible so the caller's own 404 handling applies.
+func (a *App) visibleTo(ctx context.Context, id string, p *auth.Principal) (bool, error) {
+	var hidden bool
+	var sellerID string
+	err := a.pool.QueryRow(ctx, `SELECT l.status = 'DELETED' OR COALESCE(u.suspended,false) OR COALESCE(u.deleted,false), l.seller_id
+		FROM listings l JOIN users u ON u.id = l.seller_id WHERE l.id = $1`, id).Scan(&hidden, &sellerID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return !hidden || (p != nil && (p.IsAdmin() || p.ID == sellerID)), nil
+}
+
 func (a *App) getListing(w http.ResponseWriter, r *http.Request) {
+	ok, err := a.visibleTo(r.Context(), r.PathValue("id"), auth.From(r.Context()))
+	if err != nil {
+		dbError(w, r, err)
+		return
+	}
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
 	l, err := a.listingByID(r.Context(), r.PathValue("id"), auth.From(r.Context()))
 	if err != nil {
 		dbError(w, r, err)
@@ -201,7 +228,12 @@ func (a *App) listListings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) listingsBySeller(w http.ResponseWriter, r *http.Request) {
-	a.pagedListings(w, r, `l.seller_id = $1 AND l.status <> 'DELETED'`, []any{r.PathValue("sellerId")}, 20)
+	sid := r.PathValue("sellerId")
+	where := `l.seller_id = $1 AND l.status <> 'DELETED'`
+	if p := auth.From(r.Context()); p == nil || (p.ID != sid && !p.IsAdmin()) {
+		where += ` AND ` + sellerVisible // a suspended or deleted seller's items are hidden from others
+	}
+	a.pagedListings(w, r, where, []any{sid}, 20)
 }
 
 func (a *App) listingsByCategory(w http.ResponseWriter, r *http.Request) {
@@ -382,17 +414,19 @@ func (a *App) createListing(w http.ResponseWriter, r *http.Request) {
 	a.insertListing(w, r, p, &in)
 }
 
-func (a *App) insertListing(w http.ResponseWriter, r *http.Request, p *auth.Principal, in *listingInput) {
+// insertListing creates the listing and answers the request. It returns false if it
+// failed (the error response is already written) so callers can undo side effects.
+func (a *App) insertListing(w http.ResponseWriter, r *http.Request, p *auth.Principal, in *listingInput) bool {
 	if msg := checkSeller(p); msg != "" {
 		httpx.Text(w, http.StatusBadRequest, msg)
-		return
+		return false
 	}
 	ctx := r.Context()
 	id := newID()
 	tx, err := a.pool.Begin(ctx)
 	if err != nil {
 		dbError(w, r, err)
-		return
+		return false
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	if _, err := tx.Exec(ctx, `INSERT INTO listings (id, title, description, price, category, condition, location, status,
@@ -402,10 +436,10 @@ func (a *App) insertListing(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		var fk interface{ SQLState() string }
 		if errors.As(err, &fk) && fk.SQLState() == "23503" {
 			httpx.Text(w, http.StatusBadRequest, "Seller not found")
-			return
+			return false
 		}
 		dbError(w, r, err)
-		return
+		return false
 	}
 	order := 0
 	for _, u := range in.ImageURLs {
@@ -415,21 +449,22 @@ func (a *App) insertListing(w http.ResponseWriter, r *http.Request, p *auth.Prin
 		if _, err := tx.Exec(ctx, `INSERT INTO listing_images (id, image_url, is_primary, display_order, listing_id)
 			VALUES ($1,$2,$3,$4,$5)`, newID(), u, order == 0, order, id); err != nil {
 			dbError(w, r, err)
-			return
+			return false
 		}
 		order++
 	}
 	if err := tx.Commit(ctx); err != nil {
 		dbError(w, r, err)
-		return
+		return false
 	}
 	a.stats.Publish()
 	l, err := a.listingByID(ctx, id, p)
 	if err != nil || l == nil {
 		dbError(w, r, err)
-		return
+		return true // the listing itself was saved, so its files must stay
 	}
 	httpx.JSON(w, http.StatusOK, l)
+	return true
 }
 
 // allowedImageTypes maps sniffed content types to the extension we store.
@@ -508,7 +543,9 @@ func (a *App) createListingWithImages(w http.ResponseWriter, r *http.Request) {
 		saved = append(saved, url)
 	}
 	in.ImageURLs = saved
-	a.insertListing(w, r, p, &in)
+	if !a.insertListing(w, r, p, &in) {
+		cleanup() // don't leave files behind for a listing that was never saved
+	}
 }
 
 // storeImage verifies the file really is an image (by content, not by the
@@ -679,6 +716,15 @@ func (a *App) recordView(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p := auth.From(ctx)
 
+	ok, err := a.visibleTo(ctx, id, p)
+	if err != nil {
+		dbError(w, r, err)
+		return
+	}
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
 	var exists bool
 	if err := a.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM listings WHERE id=$1)`, id).Scan(&exists); err != nil {
 		dbError(w, r, err)

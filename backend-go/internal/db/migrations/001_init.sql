@@ -174,6 +174,24 @@ END $$;
 
 -- Case-insensitive uniqueness (the Java app compared case-sensitively, which
 -- allowed registering "ADMIN" next to "admin").
+-- The old app compared usernames/emails case-sensitively, so a database it
+-- wrote could hold "Sam" and "sam". Say so clearly instead of failing with a
+-- bare index error (and a crash loop) when that happens.
+DO $$
+DECLARE dup text;
+BEGIN
+  SELECT string_agg(k, ', ') INTO dup
+    FROM (SELECT lower(username) AS k FROM users GROUP BY 1 HAVING count(*) > 1 LIMIT 10) d;
+  IF dup IS NOT NULL THEN
+    RAISE EXCEPTION 'users.username has entries that differ only by letter case (%). Rename or remove the duplicates, then restart.', dup;
+  END IF;
+  SELECT string_agg(k, ', ') INTO dup
+    FROM (SELECT lower(email) AS k FROM users GROUP BY 1 HAVING count(*) > 1 LIMIT 10) d;
+  IF dup IS NOT NULL THEN
+    RAISE EXCEPTION 'users.email has entries that differ only by letter case (%). Rename or remove the duplicates, then restart.', dup;
+  END IF;
+END $$;
+
 CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_key ON users (lower(username));
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_key    ON users (lower(email));
 
