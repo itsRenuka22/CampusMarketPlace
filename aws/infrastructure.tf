@@ -437,6 +437,7 @@ resource "aws_launch_template" "main" {
     db_username             = aws_db_instance.main.username
     db_password             = var.db_password
     gemini_api_key          = var.gemini_api_key
+    auth_secret             = var.auth_secret
     alb_dns_name            = aws_lb.main.dns_name
     efs_file_system_id      = aws_efs_file_system.uploads.id
   }))

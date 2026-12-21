@@ -40,7 +40,7 @@ FRONTEND_ECR_URI="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$FRONTEND_RE
 
 # Build and push backend for linux/amd64 platform
 echo "Building backend for linux/amd64..."
-cd backend-java
+cd backend-go
 docker buildx build --platform linux/amd64 \
   --tag $BACKEND_ECR_URI \
   --push \
