@@ -18,22 +18,20 @@ services:
 
   backend:
     build:
-      context: ./backend-java
+      context: ./backend-go
     container_name: campus-backend
     depends_on:
       db:
         condition: service_healthy
     environment:
-      # Spring datasource
+      # Database (JDBC-style URL is accepted)
       DATABASE_URL: jdbc:postgresql://db:5432/campus_marketplace
       DATABASE_USERNAME: postgres
       DATABASE_PASSWORD: password
 
-      # Hibernate strategy
-      JPA_DDL_AUTO: update
-
-      # Enable data.sql for local development (seed data)
-      SPRING_SQL_INIT_MODE: always
+      # Secret used to sign login tokens. Change it; if unset, a random one is
+      # generated at start-up and everyone is logged out on every restart.
+      AUTH_SECRET: ${AUTH_SECRET:-dev-only-change-me-0123456789abcdef}
 
       # CORS for frontend
       CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:5174
@@ -44,10 +42,7 @@ services:
       # Gemini API key for AI chatbot (pass from host environment)
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
 
-      # OpenAI API key (optional, legacy)
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-
-      # Spring Boot port
+      # HTTP port
       SERVER_PORT: 8080
 
       # Logging
@@ -58,11 +53,11 @@ services:
     volumes:
       - uploads:/data/uploads
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/api/chatbot/health || exit 1"]
+      test: ["CMD", "/server", "-healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 30s
 
   frontend:
     build:
